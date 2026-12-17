@@ -60,6 +60,12 @@ def _reviewer_response(args: argparse.Namespace) -> None:
     run_mechanism()
 
 
+def _pharmacophore(args: argparse.Namespace) -> None:
+    from .pharmacophore_embedding import run_benchmark
+
+    run_benchmark()
+
+
 def _reviewer_figures(args: argparse.Namespace) -> None:
     from .reviewer_figures import run
 
@@ -278,6 +284,11 @@ def build_parser() -> argparse.ArgumentParser:
         "reviewer-figures", help="Figures 7-10, answering the reviews"
     )
     revfigs.set_defaults(func=_reviewer_figures)
+
+    pharmacophore = subparsers.add_parser(
+        "pharmacophore", help="benchmark the chemical-role qubit assignment"
+    )
+    pharmacophore.set_defaults(func=_pharmacophore)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)

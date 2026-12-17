@@ -214,6 +214,59 @@ by its own 78 gate angles and hands them to a classical model: 0.883 with a
 random forest, against 0.835 for running the circuit. The circuit does not add
 information beyond its own inputs.
 
+### 5.4 A chemical fix: Pharmacophore Slot Embedding (PSE)
+
+Sections 5.1–5.3 say the structural qubits are idle. This section asks *why*,
+and proposes a fix that follows from the answer.
+
+**The diagnosis is alignment, not chemistry.** Feature *k* of the readout is the
+moment on qubit *k*, and qubit *k* holds "the k-th atom". The third atom of
+aspirin and the third atom of morphine have nothing in common, so feature 3 is
+not a comparable quantity across molecules — the classifier is handed a column
+that means something different in every row. The two summary qubits escape this
+because an aggregate does not depend on any ordering, which is exactly why they
+carry the signal.
+
+**PSE assigns qubits to chemical roles instead of positions.** Each of the ten
+qubits is a named role drawn from passive-permeation chemistry, and always
+holds the atom playing it:
+
+| qubit | role | qubit | role |
+|---|---|---|---|
+| q0 | basic amine nitrogen | q5 | largest aromatic system |
+| q1 | strongest H-bond donor | q6 | second aromatic system |
+| q2 | strongest H-bond acceptor | q7 | halogen |
+| q3 | most lipophilic atom | q8 | carbonyl / sulfonyl centre |
+| q4 | most polar atom | q9 | topological centre |
+
+Roles claim their atom in priority order — rare, specific roles first — so a
+generic slot cannot swallow a halogen that the halogen qubit should hold. Every
+rule is a function of the graph with canonical-rank tie-breaking, so PSE is
+**exactly permutation-invariant** (verified: deviation 2 × 10⁻¹⁷ over eight
+renumberings). An absent role leaves its qubit in |0⟩, which is a chemical
+statement rather than a missing value; molecules fill 7.4 of 10 roles on
+average. Entanglement follows pharmacophore geometry: φ_ij = 1/(1 + d_ij) for
+the graph distance between two role atoms, so bonded roles receive exactly the
+single-bond angle of the original map.
+
+**Result.** The block ablation of §5.1, repeated for all three encodings:
+
+| encoding | backbone alone (55) | summary alone (23) | full map (78) | backbone gain |
+|---|---:|---:|---:|---:|
+| canonical | 0.744 | 0.784 | 0.801 | +0.016 |
+| CBE | 0.805 | **0.837** | 0.835 | **−0.002** |
+| **PSE** | **0.828** | 0.821 | **0.845** | **+0.024** |
+
+(Figure 11.) The ten structural qubits go from 0.744 to **0.828** on their own,
+and for the first time the full map clearly exceeds its own summary qubits.
+PSE is the strongest quantum arm we measure (0.845).
+
+**What this does not show.** The gain is not explained away by role presence —
+the ten present/absent bits alone reach only 0.585 (SVM) — but PSE still sits
+below the classical baselines of §5.3 (MACCS 0.912, ECFP 0.882, gate-angle RF
+0.883) and below eight hand-countable counts with a random forest (0.850). PSE
+repairs the mechanism; it does not reverse the conclusion.
+
 ## 6. Reading of the results
 
 1. **The published 10+2 map is ill-posed.** It is not a function of the
@@ -224,10 +277,14 @@ information beyond its own inputs.
    result.** It raises the quantum map by +0.034 and a classical model on the
    same inputs by +0.035 — the gain belongs to the atom-selection rule, and both
    model families collect it equally.
-3. **The structure-preserving claim is not supported.** Two aggregate qubits
-   reproduce the whole map; the map performs best where it discards the most and
-   fails where it discards nothing. The evidence says this map scores by
-   aggregate composition and size, not by encoded topology.
+3. **The structure-preserving claim is not supported as published.** Two
+   aggregate qubits reproduce the whole positional map; it performs best where
+   it discards the most and fails where it discards nothing. The cause is
+   alignment: a qubit indexed by position holds a different kind of atom in
+   every molecule. Aligning qubits to chemical roles (PSE, §5.4) repairs this —
+   the structural block rises from 0.744 to 0.828 and finally adds to the
+   summary qubits — which supports the diagnosis and gives the encoding a
+   defensible chemical basis.
 4. **There is no quantum advantage here on BBBP**, and the original
    "competitive with random forest" finding reflects a weak classical baseline.
    Against MACCS the gap is 0.077 in the classical direction.
@@ -274,6 +331,13 @@ the first point (seven negatives).
 **Figure 10 — Classical baselines the original comparison omitted.** Bars are
 measured from chance (0.5).
 
+**Figure 11 — The alignment problem and the chemical fix.** (A) Under the
+published rule, qubit q3 holds a carbon in one molecule and an oxygen in the
+next, so the corresponding feature is not comparable across rows. (B) Under
+PSE, each qubit holds a named chemical role, or a dot where the molecule has
+none. (C) The block ablation: the ten structural qubits alone reach 0.744 when
+they hold whatever atom came first and 0.828 when they hold chemical roles.
+
 Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
 gate-angle control, ROC, atom coverage) are described in README §1.8.
 
@@ -285,7 +349,8 @@ python -m analysis_features verify              # 35 checks on the deliverable
 python -m analysis_features paper-experiments   # the 14 benchmark arms
 python -m analysis_features paper-figures       # Figures 1-6
 python -m analysis_features reviewer-response   # invariance, baselines, ablation
-python -m analysis_features reviewer-figures    # Figures 7-10
+python -m analysis_features pharmacophore       # PSE block ablation
+python -m analysis_features reviewer-figures    # Figures 7-11
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,

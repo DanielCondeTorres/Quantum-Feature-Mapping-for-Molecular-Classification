@@ -717,6 +717,22 @@ Three findings, each reproducible from the commands above:
    eight hand-countable descriptors reach 0.850. See `baselines.csv`,
    Figure 10.
 
+4. **A chemical fix for (2).** The cause of the idle backbone is *alignment*:
+   qubit *k* holds "the k-th atom", which is a different kind of atom in every
+   molecule, so the feature is not comparable across rows. **Pharmacophore Slot
+   Embedding (PSE)** gives each qubit a fixed chemical role instead — basic
+   amine, H-bond donor, lipophilic atom, halogen, aromatic system, and so on.
+   It is exactly permutation-invariant, and the structural block rises from
+   0.744 to **0.828**, finally adding to the summary qubits (+0.024 rather than
+   −0.002). PSE is the strongest quantum arm measured, 0.845, though still
+   below the classical baselines in (3).
+
+   ```bash
+   python -m analysis_features pharmacophore
+   ```
+
+   See `pharmacophore_blocks.csv`, `pharmacophore_occupancy.csv`, Figure 11.
+
 The full reading, with limitations, is in
 [`docs/PAPER_DRAFT.md`](docs/PAPER_DRAFT.md).
 

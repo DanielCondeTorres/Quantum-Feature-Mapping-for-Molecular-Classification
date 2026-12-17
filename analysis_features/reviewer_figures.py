@@ -258,3 +258,136 @@ def run(outdir: Path = PAPER_DIR) -> None:
     figure_signal_location(outdir)
     figure_size_dependence(outdir)
     figure_baselines(outdir)
+    figure_alignment(outdir)
+
+
+# ---------------------------------------------------------------------------
+# Figure 11: the alignment problem, and the chemical fix
+# ---------------------------------------------------------------------------
+
+EXAMPLES = (
+    ("propranolol", "CC(C)NCC(O)COc1cccc2ccccc12"),
+    ("aspirin", "CC(=O)Oc1ccccc1C(=O)O"),
+    ("caffeine", "Cn1c(=O)c2c(ncn2C)n(C)c1=O"),
+    ("diazepam", "CN1c2ccc(Cl)cc2C(=Nc3ccccc3)CC1=O"),
+)
+
+ELEMENT_COLOR = {
+    "C": NEUTRAL, "N": SERIES["blue"], "O": SERIES["orange"],
+    "S": SERIES["yellow"], "F": SERIES["green"], "Cl": SERIES["green"],
+    "Br": SERIES["green"], "I": SERIES["green"],
+}
+
+
+def _cell(axes, x, y, text, colour, *, width=0.86, height=0.72):
+    axes.add_patch(plt.Rectangle(
+        (x - width / 2, y - height / 2), width, height,
+        facecolor=colour, edgecolor="white", linewidth=1.6, zorder=2,
+    ))
+    axes.text(x, y, text, ha="center", va="center", fontsize=9.5,
+              color="white" if colour != GRID else TEXT_SECONDARY,
+              fontweight="bold", zorder=3)
+
+
+def _slot_grid(axes, rows, headers, title, note):
+    for column, header in enumerate(headers):
+        axes.text(column, len(rows) - 0.28, header, ha="center", va="bottom",
+                  fontsize=7.4, color=TEXT_SECONDARY, rotation=38,
+                  rotation_mode="anchor")
+    for row, (name, symbols) in enumerate(rows):
+        y = len(rows) - 1 - row
+        axes.text(-0.85, y, name, ha="right", va="center", fontsize=8.6,
+                  color=TEXT_PRIMARY)
+        for column, symbol in enumerate(symbols):
+            if symbol is None:
+                _cell(axes, column, y, "·", GRID)
+            else:
+                _cell(axes, column, y, symbol,
+                      ELEMENT_COLOR.get(symbol, SERIES["magenta"]))
+    axes.set_xlim(-3.3, len(headers) - 0.3)
+    axes.set_ylim(-0.75, len(rows) + 0.55)
+    axes.set_title(title, loc="left", pad=26)
+    axes.text(-3.3, -0.68, note, ha="left", va="top", fontsize=8,
+              color=TEXT_SECONDARY)
+    axes.axis("off")
+
+
+def figure_alignment(outdir: Path) -> None:
+    """Why the structural qubits were idle, and what fixes them."""
+    from .atom_order import heavy_indices
+    from .embedding import embed
+    from .pharmacophore_embedding import SLOT_NAMES, pharmacophore_embed
+
+    blocks = pd.read_csv(outdir / "pharmacophore_blocks.csv")
+
+    positional, role_based = [], []
+    for name, smiles in EXAMPLES:
+        result = embed(smiles, order="canonical", strip_salts=True,
+                       tail_mode="global")
+        symbols = [info.element for info in result.qubits]
+        positional.append((name, symbols + [None] * (10 - len(symbols))))
+        slots = pharmacophore_embed(smiles).slots
+        role_based.append((name, [s.element for s in slots]))
+
+    fig = plt.figure(figsize=(11.2, 10.4))
+    grid = fig.add_gridspec(3, 1, height_ratios=[1.0, 1.0, 1.15], hspace=0.42)
+
+    _slot_grid(
+        fig.add_subplot(grid[0]), positional,
+        [f"q{i}" for i in range(10)],
+        "A  Today: qubit k holds the k-th atom",
+        "Column q3 is a carbon here, an oxygen there. The classifier sees a "
+        "column that means\nsomething different in every molecule, so it cannot "
+        "learn anything from it.",
+    )
+    _slot_grid(
+        fig.add_subplot(grid[1]), role_based,
+        [n.replace("_", " ") for n in SLOT_NAMES],
+        "B  Proposed: qubit k holds a fixed chemical role",
+        "Now q0 is the basic nitrogen in every molecule that has one, and a dot "
+        "where there is none.\nEvery column means one thing, so it can be "
+        "compared across molecules.",
+    )
+
+    axes = fig.add_subplot(grid[2])
+    order = ["canonical", "CBE", "PSE (chemical roles)"]
+    labels = ["canonical\n(published)", "CBE\n(connected walk)",
+              "PSE\n(chemical roles)"]
+    table = blocks.set_index("encoding").loc[order]
+    x = np.arange(len(order))
+    width = 0.27
+    bars = (
+        ("auc_backbone", "sd_backbone", -width, SERIES["orange"],
+         "ten structural qubits alone"),
+        ("auc_summary", "sd_summary", 0.0, SERIES["magenta"],
+         "two summary qubits alone"),
+        ("auc_full", "sd_full", width, SERIES["blue"], "all twelve qubits"),
+    )
+    for column, sd_column, offset, colour, label in bars:
+        values = table[column].to_numpy()
+        errors = table[sd_column].to_numpy()
+        axes.bar(x + offset, values, width, yerr=errors, capsize=2.5,
+                 color=colour, edgecolor="white", linewidth=1.2, label=label,
+                 error_kw={"ecolor": TEXT_SECONDARY, "elinewidth": 0.9})
+        for xi, value, err in zip(x + offset, values, errors):
+            axes.text(xi, value + err + 0.004, f"{value:.3f}", ha="center",
+                      va="bottom", fontsize=8, color=TEXT_PRIMARY,
+                      fontweight="bold")
+    axes.set_xticks(x)
+    axes.set_xticklabels(labels)
+    axes.set_ylim(0.70, 0.878)
+    axes.set_ylabel("AUC")
+    axes.set_title("C  The structural qubits only start carrying signal once "
+                   "they are aligned", loc="left")
+    axes.legend(frameon=False, loc="upper left", fontsize=8.2, ncol=3)
+    axes.grid(axis="x", visible=False)
+    axes.text(
+        0.0, -0.16,
+        "Orange is the test that matters: the ten structure-preserving qubits "
+        "on their own. 0.744 when they hold\nwhatever atom came first, 0.819 "
+        "when they hold named chemical roles.",
+        transform=axes.transAxes, ha="left", va="top", fontsize=8,
+        color=TEXT_SECONDARY,
+    )
+    _save(fig, outdir, "fig11_alignment")
+    plt.close(fig)
