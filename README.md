@@ -20,7 +20,7 @@ This repository contains a clean pipeline for the BBBP dataset and a 12‑qubit 
   - **Deduplicate** – 62 duplicate structures retained by first occurrence.
   - **Final count** – 1955 unique molecules (461 non‑permeable, 1494 permeable).
 - The clean CSV, audit logs, RDKit version and a timestamp are written to `data/processed/`.
-- RDKit **2024.03.5**.
+- RDKit **2024.03.5** (artefacts re-audited byte-for-byte under **2025.09.6**; see §1.5).
 
 ### Key decisions
 | Decision | Description |
@@ -34,7 +34,7 @@ This repository contains a clean pipeline for the BBBP dataset and a 12‑qubit 
 ### 1.1 Cleaning requirements, answered point by point
 
 This is the audit a reviewer should demand. Every number below is reproduced by
-`python -m analysis_features verify` (34 checks) and logged in
+`python -m analysis_features verify` (35 checks) and logged in
 `data/processed/BBBP_clean_log.txt`. The paste-ready methods prose is in
 `docs/METHODS.md`.
 
@@ -44,14 +44,36 @@ This is the audit a reviewer should demand. Every number below is reproduced by
    same label and are marked by `in_previous_250`. No result here is computed
    on 250 molecules.
 2. **Parse every SMILES with RDKit; count the failures.** `Chem.MolFromSmiles`
-   rejects **11** structures (systematic valence errors, mostly guanidine /
-   `[NH2]` motifs). They are listed in `BBBP_invalid_smiles.csv` and were *not*
-   repaired: repairing a valence error is a chemical edit, not a parsing step.
+   rejects **11** structures. Every one fails for the *same* reason — a
+   nitrogen with explicit valence four — and they are a chemically coherent
+   family, not random corruption: ten are H2-receptor antagonists and related
+   guanidines (the cimetidine series and 2-guanidinothiazoles) whose imine
+   nitrogen carries a spurious explicit hydrogen, `[NH]=C`; one is a nitro
+   group written `O=N([O-])` instead of `[N+](=O)[O-]`. They are listed in
+   `BBBP_invalid_smiles.csv`. The default pipeline does *not* repair them,
+   because a valence fix is a chemical edit rather than a parsing step.
    Parsed rows: **2039** = 2050 − 11 (log Stage 1).
+
+   Because the loss is systematic rather than random, `--repair-valence`
+   (opt-in, `analysis_features/repair.py`) applies two explicit rules and logs
+   every substitution to `BBBP_repaired_smiles.csv`. It recovers **11/11**.
+   The evidence that the rules reconstruct the intended chemistry rather than
+   merely something that parses: **4 of the 11 repaired structures
+   canonicalise onto molecules BBBP itself also lists in valid form, with the
+   same label every time**. Enabling it yields **1960** molecules
+   (+6 new structures, and 1 previously invisible label conflict exposed).
+   See §1.5.
 3. **Strip salts/solvents, keep the parent.** **105** rows are multi-fragment;
    we keep the largest **carbon-containing** fragment, breaking ties by heavy
-   atoms, heteroatoms and canonical SMILES; **2** parent choices are chemically
-   ambiguous and flagged in `BBBP_fragment_audit.csv`. The first entry,
+   atoms, heteroatoms and canonical SMILES; **0** parent choices are
+   chemically ambiguous (`manual_review` in `BBBP_fragment_audit.csv`). The
+   two rows previously reported as ambiguous were a false positive: both are
+   ties between *identical copies* of one molecule — aminophylline lists
+   theophylline twice, and a fluorinated corticosteroid is deposited as a
+   hydrate with two identical drug fragments. Every tied candidate
+   canonicalises to the same parent, so the tie cannot change the result and
+   no longer demands manual review. A tie between *different* structures is
+   still flagged. The first entry,
    propranolol `[Cl].CC(C)NCC(O)COc1cccc2ccccc12`, becomes
    `CC(C)NCC(O)COc1cccc2ccccc12`. Because the paper assigns qubits in atom
    order, the counter-ion would otherwise occupy **q0**. `verify.py` asserts
@@ -91,13 +113,17 @@ This is the audit a reviewer should demand. Every number below is reproduced by
    `BBBP_clean_audit.csv`, `BBBP_invalid_smiles.csv`,
    `BBBP_fragment_audit.csv`, `BBBP_excluded_molecules.csv`,
    `BBBP_clean_settings.json`, `BBBP_clean_log.txt`; the pipeline itself is `analysis_features/cleaning.py`
-   (`python -m analysis_features clean`). RDKit **2024.03.5** is recorded in
-   both the settings JSON and the log. *Caveat:* the analysis environment used
-   for the figures has RDKit 2025.09.6, so the single `verify.py` version check
-   reports a mismatch; the cleaning artefacts themselves were produced and
-   audited with the recorded version and are unchanged.
+   (`python -m analysis_features clean`). The RDKit version is recorded in
+   both the settings JSON and the log. The pipeline was re-run end to end under
+   **2025.09.6** and `BBBP_clean_full.csv` came out **byte-for-byte identical**
+   to the 2024.03.5 artefacts, so none of the numbers in this paper depend on
+   the RDKit release. `verify.py` no longer fails on a version difference — a
+   mismatch is not a data defect. Instead it checks the claim that actually
+   matters: every one of the 1955 committed canonical SMILES re-canonicalises
+   to itself under the installed RDKit, so atom order (and therefore the qubit
+   assignment) cannot drift silently between releases.
 9. **Per-stage log (verbatim counts).** 2050 input → Stage 1: −11 invalid
-   (2039) → Stage 2: 105 fragment-stripped rows, 2202 fragments, 2 ambiguous
+   (2039) → Stage 2: 105 fragment-stripped rows, 2202 fragments, 0 ambiguous
    parents → Stage 3: 2039 canonical isomeric SMILES → Stage 4: element audit
    above → Stage 5a: −22 conflict rows (11 structures) → Stage 5b: −62
    duplicates → Stage 5: **1955** rows (461 / 1494) → Stage 6: 6 stereo
@@ -112,7 +138,7 @@ Exactly **95 of the 2050** deposited rows are absent from `data/processed/BBBP_c
 
 | Reason | Rows | Why it is not eligible for train/test |
 |---|---:|---|
-| Invalid SMILES | 11 | RDKit cannot sanitise them (valence-4 N); they were not repaired. |
+| Invalid SMILES | 11 | RDKit cannot sanitise them (valence-4 N); not repaired by default. All 11 are recoverable with `--repair-valence` (§1.5). |
 | Conflicting labels | 22 (11 structures) | The same parent carries both labels; no external evidence favours one, so all its rows are excluded. |
 | Duplicate structure | 62 | Identical canonical parent to an earlier row; only the first occurrence is kept. |
 
@@ -243,11 +269,12 @@ The full row-by-row list, including the original SMILES of each conflicting entr
 #### Standardisation and canonical SMILES (what I actually did)
 
 1. `parse()` calls `Chem.MolFromSmiles()`; failures are the 11 rows already
-   listed in §1.2. No valence repair is attempted.
+   listed in §1.2. No valence repair is attempted unless `--repair-valence`
+   is passed (§1.5).
 2. `choose_parent()` keeps the largest **carbon-containing** fragment of each
    parsed molecule; ties are broken by heavy-atom count, heteroatom count and
-   canonical SMILES, and 2 chemically ambiguous choices are flagged rather
-   than forced.
+   canonical SMILES. Ties between identical copies of one molecule are not
+   ambiguous and are no longer flagged; **0** rows now require manual review.
 3. Stage 3 writes `Chem.MolToSmiles(parent, canonical=True,
    isomericSmiles=True)` into `canonical_smiles`. This gives every molecule one
    deterministic RDKit atom order, so the first ten heavy atoms mean the same
@@ -313,6 +340,276 @@ mutually consistent. A more detailed, paste-ready version of all of this is in
 `docs/METHODS.md`.
 
 ---
+
+### 1.5 Chemical audit: what still looks questionable
+
+These are the things a chemist should know before the table is used. None of
+them changes the published 1955-molecule set; they are flags, plus two
+opt-in switches that let the reviewer see the alternative.
+
+**a) Eleven "invalid" structures are recoverable, and the loss is systematic.**
+All 11 rejections are the same defect (N with explicit valence 4) in the same
+chemical family (H2-receptor antagonists / guanidines). Dropping them removes
+one pharmacological class, which is not random attrition. `--repair-valence`
+recovers 11/11 with two explicit, logged rules; 4 of the repairs land exactly
+on molecules BBBP already lists in valid form, with matching labels, which is
+independent evidence the rules are right. Run:
+
+```bash
+python -m analysis_features clean --repair-valence --outdir data/processed_repaired
+```
+
+**b) The "1955 unique structures" are unique as strings, not as chemistry.**
+Canonical SMILES separate tautomers. Re-grouping the clean table by tautomer
+key shows **27 groups (55 rows)** that are the same compound written twice, and
+**4 of those groups (8 rows) carry contradictory labels and both copies
+survive**. The clearest case is theophylline, deposited as its two N-H
+tautomers with opposite labels:
+
+| canonical SMILES | label |
+|---|---|
+| `Cn1c(=O)c2[nH]cnc2n(C)c1=O` | 0 |
+| `Cn1c(=O)c2nc[nH]c2n(C)c1=O` | 1 |
+
+Stage 5a does not catch this because the two strings differ. The requirement
+"exclude identical molecules with conflicting labels" arguably covers it, so
+`--conflict-level tautomer` applies the rule at the level of chemical identity
+instead of string identity. It is **not** the default, because it costs
+reproducibility: 1955 → 1923 molecules, and only **242 of the previous 250**
+survive. That trade-off is the maintainers' call, not ours; both runs are
+reproducible and both are logged.
+
+If the default is kept, the 8 rows are at least flagged by
+`tautomer_label_conflict` and should be dropped from any fold, or the pair will
+put the same compound in train and test with opposite labels.
+
+**c) One structure is not a real chemical species.** `[CH2-][CH-]C`
+(formal charge −2, label 1) is propane written as a dianion. A carbanion
+dianion is not a drug and not a BBB permeant; this is a corrupted entry and we
+recommend excluding it by hand.
+
+**d) Labels mix passive diffusion with active transport.** Several excluded
+conflicts are compounds where both labels are defensible under different
+readings — L-DOPA (`N[C@@H](Cc1ccc(O)c(O)c1)C(=O)O`) does reach the brain, but
+through the LAT1 carrier, not by passive permeability; propranolol and aspirin
+are genuinely CNS-penetrant and the 0 rows look like deposit errors. BBBP is
+not a pure passive-permeability endpoint, and no feature map over the
+heavy-atom graph — classical or quantum — can represent carrier recognition.
+This is a ceiling on achievable accuracy, and worth one sentence in the paper.
+
+**e) Twelve entries are solvents and gases, not drugs.** Ethylene, cyclopropane,
+dichloromethane, chloroform, bromoform, ethanol, propanol, isopropanol,
+acetone, urea, N2O and chloroethane (2–4 heavy atoms, all label 1; these are
+twelve of the thirteen molecules with at most four heavy atoms, the thirteenth
+being the corrupted dianion in (c)). They are
+legitimate BBBP rows, but in a 10-qubit backbone they leave 6–8 qubits as
+padding, so they exercise a different part of the circuit than a 23-atom drug
+does. Worth reporting as a subgroup rather than silently averaging in.
+
+### 1.6 Advice on stereochemistry and atom ordering
+
+Two questions were asked directly; here is the chemistry behind the answer.
+
+**Stereochemistry — keep isomeric SMILES, and do not try to encode it.**
+**629** of the 1955 clean molecules carry an assigned stereocentre (32 %) and
+**702** carry some stereo annotation once E/Z double-bond marks are counted
+(140 of those). Yet only **3 skeletons (6 rows)** are stereoisomers that differ
+in label, and only **one of
+those three is a genuine diastereomer pair**: quinine (label 1) and quinidine
+(label 0). The other two are the same compound deposited once with and once
+without stereo markers (colchicine, and a 49-atom protease inhibitor) — those
+are data-entry duplicates, not stereochemistry.
+
+So the stereo-blind circuit costs almost nothing on this dataset: there is
+effectively one real stereochemical distinction in 1955 molecules, and no
+connectivity-based descriptor can capture it. We recommend keeping isomeric
+SMILES anyway, for a reason unrelated to the model: dropping stereo markers
+changes RDKit's canonical **atom order**, and the atom order is what assigns
+qubits. Isomeric SMILES is the reproducibility anchor, not a feature.
+
+**Atom ordering — this is the real problem, not stereochemistry.**
+The circuit gives individual qubits to the first ten atoms in RDKit canonical
+order. That order is deterministic and salt-stripping fixes the worst artefact
+(propranolol's Cl no longer takes q0), but it is still **chemically arbitrary**:
+RDKit's canonical ranking is a graph invariant, not a statement about which
+atoms matter for permeability. The median molecule has **23 heavy atoms**, so
+the map resolves a median of **43 %** of each molecule individually and pools
+everything else into 2 tail qubits; 94.7 % of molecules have a tail, and the
+largest has 132 atoms behind 10 qubits.
+
+That asymmetry is, in our view, the most likely reason the classical model wins
+on the same 77 features: the features themselves are informative, and the
+classical model sees all of them, while the circuit discards most of the
+molecule into a pooled tail before any entanglement happens. Three things we
+would test before concluding anything about quantum advantage:
+
+1. **Make the ten chosen atoms chemically meaningful** rather than
+   canonical-order-first — e.g. the ten atoms of the largest ring system, or the
+   ten with the highest Gasteiger charge magnitude. `atom_order.py` already
+   supports alternative orders; the comparison belongs in the paper.
+2. **Report the ≤10-atom subgroup separately** (104 molecules, 5.3 %). Those
+   are the only molecules the circuit represents without loss. If the quantum
+   map has any edge, it should appear there or nowhere.
+3. **Control for tail pooling** by giving the classical model the same
+   lossy view (first ten atoms + two pooled summaries). The current comparison
+   gives the classical model strictly more information, so "classical wins" is
+   not yet a statement about the feature map.
+
+### 1.7 Experiment: a connected backbone, and what the circuit actually adds
+
+Run with `python -m analysis_features connected-benchmark`; results in
+`results/connected_order_benchmark.csv`. Protocol is the one used everywhere
+else: the 1955 cleaned molecules, 1016 Murcko scaffolds, scaffold-grouped
+5-fold CV **repeated over five fold seeds**, fixed SVM `C=10`. The paired
+p-values bootstrap molecules while keeping each arm's prediction aligned.
+
+#### The diagnostic that started it
+
+Across every ordering already in the repository, the fraction of molecules
+whose ten backbone atoms form a **connected** subgraph tracks the AUC:
+
+| order | backbone connected | AUC |
+|---|---:|---:|
+| `source` | 99.8 % | 0.880 |
+| `canonical` | 100.0 % | 0.801 |
+| `chemical` | 33.8 % | 0.766 |
+| `canonical_permuted` | 5.2 % | 0.760 |
+
+The cause is mechanical. An Rxx gate fires only when **both** of its atoms sit
+on backbone qubits, so a scattered selection has almost no internal bonds and
+the entangling layer encodes almost nothing. The existing chemical selectors
+(`importance`, `community_importance`, `property_*`) rank atoms independently
+and pick roughly five disconnected pieces per molecule.
+
+This also reframes why `canonical` works at all: a SMILES traversal is a walk,
+so its first ten atoms are connected **by accident of the notation**, not
+because canonical ranking is chemically meaningful.
+
+#### Results
+
+| arm | family | AUC (5 seeds) | Δ vs canonical | p |
+|---|---|---:|---:|---:|
+| `connected_angles_rf` | **classical control** | **0.8826 ± 0.0038** | +0.0737 | 0.000 |
+| `canonical_angles_rf` | **classical control** | 0.8472 ± 0.0076 | +0.0464 | 0.000 |
+| `connected_importance` | connected | 0.8348 ± 0.0049 | +0.0243 | 0.074 |
+| `scaffold_core` | connected | 0.8286 ± 0.0046 | +0.0249 | 0.056 |
+| `quotient10_max` | quotient | 0.8239 ± 0.0078 | +0.0183 | 0.136 |
+| `connected_tpsa` | connected | 0.8160 ± 0.0061 | +0.0128 | 0.313 |
+| `quotient10_mean` | quotient | 0.8143 ± 0.0089 | +0.0024 | 0.868 |
+| `canonical` | baseline | 0.8009 ± 0.0093 | — | — |
+| `importance` | control | 0.8012 ± 0.0096 | −0.0197 | 0.150 |
+| `canonical_angles_svm` | classical control | 0.7975 ± 0.0078 | +0.0039 | 0.703 |
+| `central` | control | 0.7825 ± 0.0063 | −0.0302 | 0.046 |
+
+#### What the arms show
+
+**Connectivity and chemistry are both necessary, neither is sufficient.**
+`central` grows a connected fragment using no atom chemistry and is
+*significantly worse* than canonical (−0.030, p = 0.046). `importance` uses the
+chemistry but ignores connectivity and is no better. Combining them
+(`connected_importance`, `scaffold_core`) gives the best quantum arms, roughly
++0.025 over canonical and winning in all five fold seeds with a third of the
+seed-to-seed spread. Honest caveat: the paired bootstrap puts this at
+p = 0.056–0.074, so it is a **consistent but not formally significant** gain.
+
+**Covering every atom helps less than choosing the right ten.** The quotient
+map (`analysis_features/quotient_embedding.py`) contracts the graph to ten connected groups and encodes 100 % of
+heavy atoms, versus a median 43 % for the 10+2 truncation. It beats canonical
+(+0.018 with the `max` angle) but loses to a well-chosen connected backbone.
+Averaging electronegativity inside a group is the reason: six carbons average
+to the same angle as one carbon, so contraction trades truncation loss for
+contrast loss. Taking each group's most electronegative atom recovers about
+half of that (0.8143 → 0.8239).
+
+#### The control that matters for the paper
+
+The 10+2 circuit is fully parameterised by 78 numbers: 12 Ry angles and 66
+pairwise Rxx angles. Handing exactly those numbers to a classical model asks
+what running the circuit buys.
+
+- With the **same SVM**, the circuit is worth nothing on the canonical order:
+  0.8009 run as a circuit versus 0.7975 as raw angles (p = 0.70).
+- With a **random forest** on the same 78 numbers, the classical model wins
+  everywhere: 0.8472 against canonical's 0.8009, and **0.8826** on the
+  connected-order angles against the quantum 0.8348. Both p < 0.001.
+
+So on cleaned BBBP with scaffold-grouped splits, the quantum feature map does
+not add information beyond its own inputs; it loses some. This reproduces the
+collaborator's "classical wins on the same features" result on the full 1955
+molecules and a stricter split, and it is the comparison the paper needs,
+because the previous classical baselines used *different* descriptors and so
+could not separate "better features" from "better model".
+
+One nuance worth keeping: `scaffold_core` run as a circuit (0.8286) does beat
+its own angles under the SVM (0.7994). The circuit is not uniformly useless —
+it is just dominated by a stronger classical model on the same inputs.
+
+#### Honest reading
+
+The atom-ordering gain is real but it is **not a quantum result**. The
+connected order improves the quantum map by +0.034 and the classical model by
++0.035 — almost exactly the same amount. It is a better molecular
+representation, and both models benefit equally. Anything claimed about the
+feature map should be stated against `canonical_angles_rf` (0.8472), not
+against the published `source` arm (0.888), which is inflated by the
+deposited-order leak documented in §2.5.
+
+### 1.8 Paper material
+
+A draft methods-and-results section, with every number traced to a command, is
+in [`docs/PAPER_DRAFT.md`](docs/PAPER_DRAFT.md). Figures 1–6 (PNG + PDF, 300 dpi)
+and the cached scores are in `results/paper/`.
+
+```bash
+python -m analysis_features paper-experiments   # all arms -> results/paper/arms.csv
+python -m analysis_features paper-figures       # Figures 1-6
+```
+
+| Figure | Shows |
+|---|---|
+| `fig1_method` | CBE: grow a connected backbone, encode it, read out, classify |
+| `fig2_connectivity` | connectivity vs AUC, and the two-ingredient ablation |
+| `fig3_benchmark` | every arm, mean over five fold seeds |
+| `fig4_classical_control` | the circuit against its own 78 gate angles |
+| `fig5_roc` | out-of-fold ROC for the four headline arms |
+| `fig6_coverage` | how much of each molecule the map actually resolves |
+
+The named method is **Connected Backbone Embedding (CBE)**: the circuit is
+unchanged, only the atom-selection rule is replaced by a connected walk from a
+chemically chosen seed.
+
+### 1.9 Answering the QCE26 reviews
+
+The three reviews asked for a size-stratified evaluation, classical baselines
+beyond a truncated ECFP, and evidence that *"different orderings of a molecular
+structure encode the same information"*. That last one turned out to be the
+important question.
+
+```bash
+python -m analysis_features reviewer-response   # invariance, baselines, ablation
+python -m analysis_features reviewer-figures    # Figures 7-10
+```
+
+Three findings, each reproducible from the commands above:
+
+1. **The published map is not a function of the molecule.** It assigns qubits in
+   SMILES-parse order, so renumbering a molecule's atoms changes its feature
+   vector. **31.3 %** of held-out molecules change predicted class when the same
+   structure is re-written. Canonical ordering and CBE are exactly invariant
+   (0 %). See `invariance.csv`, `prediction_stability.csv`, Figure 7.
+2. **The structural backbone carries almost none of the signal.** Keeping only
+   the two aggregate "summary" qubits — 23 of 78 features — gives AUC 0.837,
+   matching the full twelve-qubit map (0.835). See `qubit_ablation.csv`,
+   Figure 8. Consistent with this, accuracy rises monotonically with molecular
+   size and reaches chance on molecules encoded with no truncation at all
+   (`size_bands.csv`, Figure 9).
+3. **Standard classical baselines are well ahead.** MACCS (167 bits) reaches
+   0.912 and ECFP-2048/r3 reaches 0.882, against 0.835 for the best quantum arm;
+   eight hand-countable descriptors reach 0.850. See `baselines.csv`,
+   Figure 10.
+
+The full reading, with limitations, is in
+[`docs/PAPER_DRAFT.md`](docs/PAPER_DRAFT.md).
 
 ## 2. Methods: from molecular graph to circuit
 

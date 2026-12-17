@@ -132,7 +132,34 @@ def run_checks(outdir: Path = DEFAULT_OUTDIR) -> list[Check]:
     checks.append(_check("propranolol counter-ion is stripped", "Cl" not in propranolol.parent_smiles and propranolol.qubits[0].element == "C", f"q0={propranolol.qubits[0].element}, parent={propranolol.parent_smiles}"))
     checks.append(_check("source-order control still exposes the Cl on q0", source.qubits[0].element == "Cl", f"q0={source.qubits[0].element}"))
 
-    checks.append(_check("RDKit version is recorded", settings.get("rdkit_version") == __import__("rdkit").__version__, f"{settings.get('rdkit_version')}"))
+    # The recorded version documents which RDKit produced the committed files.
+    # It is deliberately NOT compared against the installed one: upgrading RDKit
+    # must not fail the audit by itself. What matters scientifically is that the
+    # canonical structures are reproducible, which the next check tests directly.
+    recorded_version = str(settings.get("rdkit_version") or "")
+    installed_version = __import__("rdkit").__version__
+    version_note = recorded_version or "missing"
+    if recorded_version and recorded_version != installed_version:
+        version_note = f"written with {recorded_version}; installed {installed_version}"
+    checks.append(_check("RDKit version is recorded", bool(recorded_version), version_note))
+
+    # Cross-version reproducibility: re-canonicalising a committed canonical
+    # SMILES with the installed RDKit must return the identical string. If a
+    # release ever changes the canonical ranking, atom order (and therefore the
+    # qubit assignment) would shift silently; this check catches that.
+    unstable = []
+    for smiles in clean["canonical_smiles"]:
+        mol = parse(smiles)
+        if mol is None or canonical_smiles(mol) != smiles:
+            unstable.append(smiles)
+            if len(unstable) >= 5:
+                break
+    checks.append(_check(
+        "canonical SMILES are stable under the installed RDKit",
+        not unstable,
+        f"{len(clean)} structures re-canonicalise unchanged under {installed_version}"
+        if not unstable else f"unstable: {unstable}",
+    ))
     checks.append(_check("per-stage log is present", "Stage 1" in log and "Stage 8" in log, f"{len(log.splitlines())} lines"))
     checks.append(_check("charges are kept, not neutralised", int((clean["formal_charge"] != 0).sum()) == EXPECTED["charged"], f"{int((clean['formal_charge'] != 0).sum())} charged"))
     checks.append(_check("tail-compression count is reported", int((clean["atoms_beyond_10"] > 0).sum()) == EXPECTED["beyond_10"], f"{int((clean['atoms_beyond_10'] > 0).sum())} beyond ten"))

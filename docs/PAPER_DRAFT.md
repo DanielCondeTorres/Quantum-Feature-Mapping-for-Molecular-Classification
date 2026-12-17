@@ -1,0 +1,292 @@
+# What does a fixed-width quantum molecular feature map encode?
+## A diagnostic study of the 10+2 map on blood–brain barrier permeability
+
+Draft methods and results. Every number is produced by a command in §7 and
+committed under `results/paper/`.
+
+> **Status.** This draft replaces an earlier version that framed the work as an
+> improvement to the 10+2 feature map. The experiments requested by the QCE26
+> reviewers changed the conclusion; the improvement is real but is not the
+> result. The honest result is a diagnosis. See §6.
+
+---
+
+## Abstract (draft)
+
+Fixed-width quantum feature maps encode a molecule by giving individual qubits
+to a handful of its atoms. We study the 10+2 map on blood–brain barrier
+permeability (BBBP) and report three findings that bear on how such maps should
+be evaluated.
+
+**First, the published map is not a function of the molecule.** It assigns
+qubits in SMILES-parse order, so re-writing the same molecule with its atoms
+renumbered — a transformation no chemist would call a change — produces a
+different feature vector. On held-out molecules, **31.3 %** change their
+predicted class under re-writing. We give a drop-in fix: select the encoded
+atoms by a rule that depends only on the molecular graph. Two such rules,
+canonical ordering and a new **Connected Backbone Embedding (CBE)**, are exactly
+invariant, with a 0 % flip rate.
+
+**Second, a connected backbone matters, and we explain why.** The entangling
+layer emits a gate per bond only when both of its atoms occupy resolved qubits,
+so a chemically motivated but scattered atom selection silently deletes most of
+the entanglement. CBE grows the encoded region as a connected walk and raises
+AUC from 0.801 to 0.835.
+
+**Third, and decisively, the structure-preserving part of the map carries
+almost none of the signal.** Discarding all ten backbone qubits and keeping only
+the two aggregate "summary" qubits — 23 of 78 features, described in the
+original design as dimensionality management — gives **0.837**, matching the
+full twelve-qubit map (0.835). Consistent with this, the map's accuracy rises
+monotonically with molecular size and falls to chance on the molecules it
+encodes *exactly*, with no truncation. Eight hand-countable descriptors reach
+0.850 and a 167-bit MACCS key reaches 0.912.
+
+We conclude that reported performance for this family of maps is attributable to
+aggregate composition, not to the encoded molecular structure, and we propose
+the invariance test and the backbone-ablation as minimal controls for future
+work.
+
+---
+
+## 1. Dataset
+
+The full MoleculeNet BBBP table (2050 rows) was curated with RDKit: 11
+structures fail sanitisation, 105 are multi-fragment and reduced to the largest
+carbon-containing parent, 22 rows across 11 structures carry contradictory
+labels and are excluded, and 62 are duplicates. **1955 unique structures**
+remain (1494 permeable, 461 not). Curation, the chemical audit and 35 automated
+checks are documented in README §1.
+
+Two properties matter here. The median molecule has 23 heavy atoms, so a
+ten-atom encoding resolves a median of **43 %** of each molecule individually.
+And in the raw table the deposited row index alone separates the classes;
+curation removes that, but any arm reading the deposited SMILES string inherits
+part of it.
+
+## 2. The encoding under study
+
+Twelve qubits. Ten carry one heavy atom each via `Ry(0.1 χ²)` for Pauling
+electronegativity χ; two carry aggregate rotations over all remaining atoms.
+Each bond contributes `Rxx(bond order / 2)`. Readout is 78 Pauli moments
+(12 ⟨Z_i⟩ and 66 ⟨Z_i Z_j⟩), classified by an RBF-SVM. The published
+implementation assigns atoms to qubits in RDKit SMILES-parse order.
+
+**Protocol, identical for every arm.** 1955 molecules, 1016 Murcko scaffolds,
+stratified group 5-fold cross-validation so no scaffold spans the train/test
+boundary, repeated over five fold seeds (42, 7, 13, 2024, 99). SVM with fixed
+`C = 10` and a `StandardScaler` fitted inside each training fold; random forests
+use 500 trees. Nothing is tuned on a test fold. Paired significance uses a
+molecule-level bootstrap (2000 resamples).
+
+## 3. Is the map a function of the molecule? (Reviewer 3)
+
+A molecule is a graph; the numbering of its atoms is a property of the file, not
+of the compound. A representation that changes under renumbering is ill-posed.
+
+We renumber each molecule's atoms at random, re-write the SMILES, and re-encode.
+
+| atom-to-qubit rule | feature vector identical across 12 renumberings | mean deviation | predicted class changes |
+|---|---:|---:|---:|
+| **deposited parse order** (published) | **0 %** | 0.087 | **31.3 %** |
+| canonical ordering | 100 % | 0.000 | 0 % |
+| CBE | 100 % | 0.000 | 0 % |
+| CBE, scaffold-seeded | 100 % | 0.000 | 0 % |
+
+(Figure 7. Deviation is the mean absolute departure of the 78 Pauli moments,
+which lie in [−1, 1].)
+
+Nearly one prediction in three is an artifact of how the structure was typed.
+This is not a small-ε effect and it is not noise: it is the same molecule
+receiving a different answer. **Any score obtained under parse order is partly a
+score for the file format.** The fix costs nothing — both invariant rules are
+deterministic functions of the graph — and we use invariant rules everywhere
+below.
+
+## 4. A connected backbone (CBE)
+
+**The mechanism.** An Rxx gate is emitted only when both bonded atoms sit on
+backbone qubits. Selectors that rank atoms independently by chemical importance
+pick roughly five disconnected fragments, and the entangling layer degenerates:
+
+| atom ordering | backbone is one fragment | mean internal bonds | AUC |
+|---|---:|---:|---:|
+| canonical traversal | 100.0 % | 9.14 | 0.801 |
+| chemical coverage | 34.4 % | 7.77 | 0.770 |
+| importance ranking | 8.3 % | 5.26 | 0.801 |
+| random permutation | 5.3 % | 4.37 | 0.745 |
+
+The canonical baseline is connected only because a SMILES traversal is a walk —
+a property of the notation, not a chemical insight.
+
+**The method.** Given a per-atom score s(a): seed at the highest-scoring heavy
+atom; repeatedly add the highest-scoring atom *bonded to the current set*; stop
+at ten. The backbone is connected by construction and the qubit order is the
+discovery order. Ties break on canonical index, so CBE is deterministic and
+invariant (§3). Scores are fixed RDKit descriptors (per-atom TPSA, Crippen
+logP and MR, donor/acceptor roles, Gasteiger charge, heteroatom and aromatic
+flags); nothing is fitted to labels.
+
+**The result.** CBE raises AUC from 0.801 to **0.835 ± 0.005**, winning in all
+five fold seeds with roughly half the seed-to-seed spread. The paired bootstrap
+gives Δ = +0.024, 95 % CI [−0.003, +0.051], **p = 0.074** — consistent but not
+formally significant, and reported as such.
+
+**Both ingredients are needed.** A connected walk with no atom chemistry is
+significantly *worse* than the baseline (0.783, Δ = −0.030, p = 0.046);
+chemistry without connectivity matches it exactly (0.801). Only the combination
+improves it.
+
+We also report a **quotient map** that contracts the molecular graph to ten
+connected groups, never splitting a fused ring system, so that 100 % of heavy
+atoms reach a qubit. It beats the baseline (0.824) but does not reach a
+well-chosen connected backbone: contraction trades truncation loss for contrast
+loss.
+
+## 5. What the map actually encodes
+
+Sections 3 and 4 fix and then improve the encoding. This section asks whether
+the improved thing is doing what it claims.
+
+### 5.1 The backbone contributes nothing over the summary qubits
+
+The 78-dimensional readout splits cleanly: 55 features involve only the ten
+structural qubits, 23 involve the two aggregate summary qubits. Train on each
+block alone.
+
+| feature block | features | canonical | CBE |
+|---|---:|---:|---:|
+| structural backbone alone | 55 | 0.744 | 0.805 |
+| **summary qubits alone** | **23** | **0.784** | **0.837** |
+| full 10+2 map | 78 | 0.801 | 0.835 |
+
+(Figure 8.) Under CBE, **two aggregate qubits alone (0.8368 ± 0.0019) match the
+full twelve-qubit map (0.8348 ± 0.0049)**. The ten qubits that encode atom
+identity and bond topology — the entire structure-preserving claim — add
+nothing on top of them. The summary qubits were introduced as dimensionality
+management; they are in fact the model.
+
+### 5.2 The map is weakest where it is most faithful (Reviewer 2)
+
+Reviewer 2 asked for a size-stratified evaluation, expecting degradation on
+large molecules where atoms are lumped together. The result is the opposite.
+
+| heavy atoms | n | negatives | quantum canonical | quantum CBE | MACCS + RF |
+|---|---:|---:|---:|---:|---:|
+| ≤ 10 — **no truncation at all** | 104 | 7 | 0.44 | 0.27 | 0.78 |
+| 11–12 | 62 | 14 | 0.53 | 0.70 | 0.82 |
+| 13–20 | 550 | 77 | 0.69 | 0.72 | 0.84 |
+| 21–30 | 883 | 194 | 0.81 | 0.85 | 0.92 |
+| > 30 | 356 | 169 | 0.86 | 0.88 | 0.94 |
+
+(Figure 9.) Performance rises monotonically with molecular size and reaches
+chance on molecules with ten or fewer heavy atoms — precisely the case the
+encoding represents *perfectly*, one atom per qubit, nothing discarded. A
+classical reference holds 0.78 on those same molecules, so the task is learnable
+there; the failure is specific to this map.
+
+The first band has only seven negatives and must not be read as a point
+estimate; the **trend across all five bands** is the finding, and it is
+consistent with §5.1. The more atoms are crushed into the two summary qubits,
+the better the map does, because those qubits are where the signal is.
+
+### 5.3 Trivial and standard baselines (Reviewer 1)
+
+Reviewer 1 objected that the original comparison used only a truncated ECFP.
+
+| representation | model | AUC |
+|---|---|---:|
+| MACCS, 167 bits | RF | **0.912 ± 0.001** |
+| ECFP, 2048 bits, radius 3 | RF | 0.882 ± 0.005 |
+| RDKit descriptors (12) | RF | 0.871 ± 0.003 |
+| **8 hand-countable counts** | RF | **0.850 ± 0.003** |
+| quantum 10+2, CBE order | SVM | 0.835 ± 0.005 |
+| 8 hand-countable counts | SVM | 0.824 ± 0.004 |
+| quantum 10+2, canonical order | SVM | 0.801 ± 0.009 |
+
+(Figure 10.) The eight counts are heavy atoms, bonds, heteroatoms, rings,
+aromatic atoms, Σχ, mean χ and formal charge — quantities a student computes by
+hand. They beat the twelve-qubit map. A standard 167-bit substructure key beats
+it by 0.077.
+
+A separate control, reported in full in README §1.7, parameterises the circuit
+by its own 78 gate angles and hands them to a classical model: 0.883 with a
+random forest, against 0.835 for running the circuit. The circuit does not add
+information beyond its own inputs.
+
+## 6. Reading of the results
+
+1. **The published 10+2 map is ill-posed.** It is not a function of the
+   molecule, and 31.3 % of its predictions change when the same molecule is
+   written differently. This should be fixed before any other claim is
+   evaluated, and the fix is cheap.
+2. **CBE is a genuine improvement to the representation, and not a quantum
+   result.** It raises the quantum map by +0.034 and a classical model on the
+   same inputs by +0.035 — the gain belongs to the atom-selection rule, and both
+   model families collect it equally.
+3. **The structure-preserving claim is not supported.** Two aggregate qubits
+   reproduce the whole map; the map performs best where it discards the most and
+   fails where it discards nothing. The evidence says this map scores by
+   aggregate composition and size, not by encoded topology.
+4. **There is no quantum advantage here on BBBP**, and the original
+   "competitive with random forest" finding reflects a weak classical baseline.
+   Against MACCS the gap is 0.077 in the classical direction.
+
+We do not read this as a verdict on quantum feature maps generally. We read it
+as evidence that this benchmark, at this scale, cannot distinguish a structural
+encoding from a size-and-composition proxy, and that two controls would have
+caught it: the **invariance test** (§3) and the **block ablation** (§5.1). We
+propose both as minimal requirements for future work in this area.
+
+## 7. Limitations
+
+- **Simulation only.** All results are exact state-vector simulation. Shot noise
+  and hardware error are not modelled; both would act against the quantum arms,
+  so the comparison is generous to them.
+- **The ≤10-atom band has seven negatives.** It is reported as part of a
+  five-band trend, never alone.
+- **CBE's gain is suggestive, not significant** (p ≈ 0.07).
+- **Label ceiling.** BBBP mixes passive permeability with carrier-mediated
+  transport (L-DOPA crosses via LAT1). No feature map over the heavy-atom graph
+  can represent carrier recognition, which bounds every arm.
+- **Residual label noise.** Four tautomer groups (eight rows) carry
+  contradictory labels; they are flagged, not removed.
+- **One task.** Conclusions are for BBBP. The invariance defect in §3 is
+  structural and applies to any dataset; §5 is empirical and should be repeated
+  elsewhere.
+
+## 8. Figure captions
+
+**Figure 7 — The encoding is not a function of the molecule.** (A) Propranolol
+written with eight random atom numberings. The canonical and CBE curves are
+eight identical lines; the deposited-order curves are eight different molecules
+as far as the model is concerned. (B) Fraction of held-out molecules whose
+predicted class changes when the same molecule is re-written.
+
+**Figure 8 — Removing the ten structural qubits costs nothing.** AUC from the
+backbone block alone (55 features), the summary-qubit block alone (23), and the
+full map (78), for both invariant orderings. Error bars span five fold seeds.
+
+**Figure 9 — The map is weakest where it is most faithful.** AUC by molecular
+size. The shaded band is encoded with no truncation at all. Read the trend, not
+the first point (seven negatives).
+
+**Figure 10 — Classical baselines the original comparison omitted.** Bars are
+measured from chance (0.5).
+
+Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
+gate-angle control, ROC, atom coverage) are described in README §1.8.
+
+## 9. Reproducing
+
+```bash
+python -m analysis_features clean               # curated dataset + audit
+python -m analysis_features verify              # 35 checks on the deliverable
+python -m analysis_features paper-experiments   # the 14 benchmark arms
+python -m analysis_features paper-figures       # Figures 1-6
+python -m analysis_features reviewer-response   # invariance, baselines, ablation
+python -m analysis_features reviewer-figures    # Figures 7-10
+```
+
+Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
+size_bands,qubit_ablation}.csv` and `fig7`–`fig10` as PNG and PDF.

@@ -8,21 +8,30 @@ file and are reproduced in `data/processed/BBBP_clean_log.txt`.
 
 We used the full Blood–Brain Barrier Penetration (BBBP) dataset distributed by
 DeepChem (2050 rows; `SMILES`, `p_np`). Structures were parsed with RDKit
-2024.03.5. Eleven SMILES failed sanitisation and were excluded and listed
-(`BBBP_invalid_smiles.csv`); they are systematic valence errors in the source
-file, mostly around guanidine and `[NH2]` motifs, and were not repaired because
-any repair would be a chemical edit rather than a parsing step. The remaining
-2039 rows were processed as follows.
+2024.03.5; re-running the pipeline under RDKit 2025.09.6 reproduced the cleaned
+table byte-for-byte, so no reported number depends on the RDKit release.
+Eleven SMILES failed sanitisation and were excluded and listed
+(`BBBP_invalid_smiles.csv`). All eleven fail for the same reason — a nitrogen
+written with explicit valence four — and they form a single chemical family
+(H2-receptor antagonists and related guanidines, in which the imine nitrogen
+carries a spurious explicit hydrogen, plus one nitro group written without
+charge separation). They were not repaired in the primary analysis, because a
+valence fix is a chemical edit rather than a parsing step. Because the loss is
+systematic rather than random, we also provide an audited repair
+(`--repair-valence`) that recovers all eleven under two explicit rules; four of
+the repaired structures canonicalise onto molecules the source also deposits in
+valid form, with identical labels, and enabling the repair yields 1960
+molecules. The remaining 2039 rows were processed as follows.
 
 Disconnected fragments were removed by keeping the largest carbon-containing
 component, with ties broken by heavy-atom count, heteroatom count and canonical
-SMILES. This affected 105 rows. The rule was applied before deduplication: the
+SMILES. This affected 105 rows. No parent choice was chemically ambiguous:
+ties occur only between identical copies of one molecule (a 2:1 salt and a
+hydrate), where every candidate yields the same parent. The rule was applied before deduplication: the
 first record, propranolol, is deposited as the hydrochloride
 (`[Cl].CC(C)NCC(O)COc1cccc2ccccc12`, label 1), while the free base
 (`CC(C)NCC(O)COc1cccc2ccccc12`, label 0) appears later. Stripping the counter-ion
-maps both to the same parent and exposes the contradiction. Two parent choices
-were chemically ambiguous (a caffeine/ethylenediamine adduct and a
-steroid/water mixture); both are flagged in `BBBP_fragment_audit.csv`.
+maps both to the same parent and exposes the contradiction.
 
 ### Standardisation, charges and tautomers (implementation detail)
 
@@ -132,6 +141,30 @@ coverage; six rows belong to skeletons with opposite labels and are flagged as
 1851 of 1955 molecules have more than ten heavy atoms (median 23, maximum 132),
 and tail–tail bonds are not represented by individual gates. Both limitations
 should be stated wherever the circuit is compared with classical descriptors.
+
+### Residual label contradictions (limitation)
+
+Deduplication was performed on canonical isomeric SMILES, which treat two
+tautomers of one compound as distinct structures. Re-grouping the cleaned table
+by RDKit tautomer key shows 27 groups (55 rows) that are the same compound
+deposited more than once, and four of those groups (eight rows) carry
+contradictory labels that both survive. The clearest case is theophylline,
+present as both N-H tautomers with opposite labels. These rows are flagged by
+`tautomer_label_conflict` and should be removed from any fold, since otherwise
+the same compound appears in training and test with opposite labels. Applying
+the conflict rule at the level of chemical identity instead of string identity
+(`--conflict-level tautomer`) removes them, at the cost of reducing the set to
+1923 molecules and recovering only 242 of the previous 250-molecule benchmark;
+the primary analysis therefore keeps the string-level definition and reports the
+flag.
+
+A second, irreducible limitation concerns the endpoint itself. BBBP labels
+combine passive permeability with carrier-mediated transport: L-DOPA, for
+example, reaches the brain through the LAT1 transporter rather than by
+diffusion. No feature map defined on the heavy-atom graph, classical or
+quantum, can represent carrier recognition, so a fraction of the labels is not
+learnable from structure alone. This bounds the accuracy any model in this
+comparison can reach and should be stated before any claim of advantage.
 
 ## Reproducibility
 

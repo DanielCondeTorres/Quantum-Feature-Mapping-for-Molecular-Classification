@@ -44,8 +44,23 @@ def test_invalid_smiles_returns_none() -> None:
     assert parse("this-is-not-a-smiles") is None
 
 
-def test_equal_fragments_are_flagged_ambiguous() -> None:
+def test_identical_fragments_are_not_ambiguous() -> None:
+    """A tie between identical copies cannot change the parent.
+
+    Aminophylline lists theophylline twice and a hydrate lists water beside the
+    drug. Both tie on the chemistry-only rank, but every candidate canonicalises
+    to the same parent, so flagging them for manual review is a false positive.
+    """
     choice = choose_parent(parse("CCO.CCO"))
+    assert choice.salt_stripped is True
+    assert choice.ambiguous is False
+    assert len(choice.fragments) == 2
+    assert canonical_smiles(choice.parent) == "CCO"
+
+
+def test_distinct_tied_fragments_are_flagged_ambiguous() -> None:
+    """Two *different* fragments of equal rank are a real ambiguity."""
+    choice = choose_parent(parse("CCO.CCN"))
     assert choice.salt_stripped is True
     assert choice.ambiguous is True
     assert len(choice.fragments) == 2

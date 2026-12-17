@@ -1,10 +1,12 @@
 {
   "source": "data/raw/BBBP.csv",
-  "rdkit_version": "2024.03.5",
+  "rdkit_version": "2025.09.6",
   "input_rows": 2050,
   "invalid_rows": 11,
+  "repaired_rows": 0,
+  "conflict_level": "canonical",
   "salt_rows_stripped": 105,
-  "ambiguous_parent_rows": 2,
+  "ambiguous_parent_rows": 0,
   "label_conflicting_structures": 11,
   "label_conflicting_rows": 22,
   "duplicates_removed": 62,
@@ -46,6 +48,8 @@
     "stereo": "isomeric SMILES preserved; stereo-blind feature map limitation flagged",
     "conflicting_labels": "structures with both labels excluded; no external evidence to choose one",
     "duplicates": "first occurrence kept",
+    "valence_repair": "off by default; when enabled, only the explicit nitro and imine-hydrogen rules in repair.py are applied and every substitution is logged per molecule",
+    "chemical_identity": "label conflicts and duplicates are resolved at the 'canonical' level; 'canonical' is the published setting and treats tautomers as distinct",
     "elements": "explicit Pauling table, no numeric fallback; missing elements raise an error"
   },
   "outputs": {
@@ -53,6 +57,7 @@
     "audit": "data/processed/BBBP_clean_audit.csv",
     "invalid": "data/processed/BBBP_invalid_smiles.csv",
     "fragments": "data/processed/BBBP_fragment_audit.csv",
+    "repaired": "data/processed/BBBP_repaired_smiles.csv",
     "log": "data/processed/BBBP_clean_log.txt",
     "settings": "data/processed/BBBP_clean_settings.json"
   }

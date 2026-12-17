@@ -40,6 +40,8 @@ def _clean(args: argparse.Namespace) -> None:
         frame,
         previous,
         cleanup=args.cleanup,
+        repair_valence=args.repair_valence,
+        conflict_level=args.conflict_level,
         source=display_path(args.raw),
     )
     paths = write_outputs(result, args.outdir)
@@ -48,6 +50,42 @@ def _clean(args: argparse.Namespace) -> None:
         print("\nSaved:")
         for name, path in paths.items():
             print(f"  {name:10s} {path}")
+
+
+def _reviewer_response(args: argparse.Namespace) -> None:
+    from .reviewer_response import run, run_mechanism
+
+    if not args.mechanism_only:
+        run()
+    run_mechanism()
+
+
+def _reviewer_figures(args: argparse.Namespace) -> None:
+    from .reviewer_figures import run
+
+    run()
+
+
+def _paper_figures(args: argparse.Namespace) -> None:
+    from .paper_figures import run
+
+    run()
+
+
+def _paper_experiments(args: argparse.Namespace) -> None:
+    from .paper_experiments import run
+
+    table = run()
+    print()
+    print(table.to_string(index=False))
+
+
+def _connected_benchmark(args: argparse.Namespace) -> None:
+    from .connected_benchmark import run
+
+    table = run()
+    print()
+    print(table.drop(columns=["description"]).to_string(index=False))
 
 
 def _embed(args: argparse.Namespace) -> None:
@@ -211,6 +249,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    connected = subparsers.add_parser(
+        "connected-benchmark",
+        help="connected atom orders, quotient map and the classical control",
+    )
+    connected.set_defaults(func=_connected_benchmark)
+
+    paper_exp = subparsers.add_parser(
+        "paper-experiments", help="compute and cache everything the figures need"
+    )
+    paper_exp.set_defaults(func=_paper_experiments)
+
+    paper_fig = subparsers.add_parser(
+        "paper-figures", help="render the paper figures from the cached results"
+    )
+    paper_fig.set_defaults(func=_paper_figures)
+
+    reviewer = subparsers.add_parser(
+        "reviewer-response", help="experiments answering the three QCE26 reviews"
+    )
+    reviewer.add_argument(
+        "--mechanism-only", action="store_true",
+        help="skip the invariance and baseline arms, recompute the ablation",
+    )
+    reviewer.set_defaults(func=_reviewer_response)
+
+    revfigs = subparsers.add_parser(
+        "reviewer-figures", help="Figures 7-10, answering the reviews"
+    )
+    revfigs.set_defaults(func=_reviewer_figures)
+
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)
     clean.add_argument("--previous", type=Path, default=DEFAULT_PREVIOUS)
@@ -219,6 +287,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--cleanup",
         action="store_true",
         help="apply rdMolStandardize.Cleanup (off by default: it rewrites charges)",
+    )
+    clean.add_argument(
+        "--repair-valence",
+        action="store_true",
+        help=(
+            "repair the eleven systematic N-valence errors before parsing "
+            "(off by default: a valence fix is a chemical edit, not parsing)"
+        ),
+    )
+    clean.add_argument(
+        "--conflict-level",
+        choices=("canonical", "stereo", "tautomer"),
+        default="canonical",
+        help=(
+            "what counts as the same molecule when excluding label conflicts "
+            "and duplicates (default: canonical, the published setting)"
+        ),
     )
     clean.add_argument("--quiet", action="store_true")
     clean.set_defaults(func=_clean)

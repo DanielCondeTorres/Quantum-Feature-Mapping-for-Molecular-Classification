@@ -33,6 +33,12 @@ from .atom_order import (
     random_start_backbone,
     shuffled_backbone,
 )
+from .connected_order import (
+    central_backbone,
+    connected_importance_backbone,
+    connected_tpsa_backbone,
+    scaffold_core_backbone,
+)
 from .config import ALPHA, N_BACKBONE, N_QUBITS, TAIL_MARGIN, TPSA_CAP
 from .elements import electronegativity
 from .standardize import canonical_smiles, choose_parent, parse
@@ -365,6 +371,11 @@ ORDER_CHOICES = (
     *tuple(f"property_{name}" for name in PROPERTY_SELECTORS),
     "importance",
     "community_importance",
+    # Connected-by-construction selectors (see connected_order.py).
+    "connected_importance",
+    "connected_tpsa",
+    "scaffold_core",
+    "central",
 )
 _GRAPH_ORDERS = {
     "chemical",
@@ -375,6 +386,10 @@ _GRAPH_ORDERS = {
     *tuple(f"property_{name}" for name in PROPERTY_SELECTORS),
     "importance",
     "community_importance",
+    "connected_importance",
+    "connected_tpsa",
+    "scaffold_core",
+    "central",
 }
 
 
@@ -459,6 +474,14 @@ def embed(
         backbone = importance_backbone(parent, weights=selection_weights)
     elif order == "community_importance":
         backbone = community_importance_backbone(parent, weights=selection_weights)
+    elif order == "connected_importance":
+        backbone = connected_importance_backbone(parent, weights=selection_weights)
+    elif order == "connected_tpsa":
+        backbone = connected_tpsa_backbone(parent)
+    elif order == "scaffold_core":
+        backbone = scaffold_core_backbone(parent, weights=selection_weights)
+    elif order == "central":
+        backbone = central_backbone(parent)
 
     state, qubits, tail_angles, bond_gates = build_statevector(
         parent,

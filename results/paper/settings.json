@@ -1,0 +1,15 @@
+{
+  "molecules": 1955,
+  "scaffolds": 1016,
+  "folds": 5,
+  "fold_seeds": [
+    42,
+    7,
+    13,
+    2024,
+    99
+  ],
+  "svm_C": 10.0,
+  "random_forest_trees": 500,
+  "readout": "78 Pauli moments (12 <Z_i>, 66 <Z_iZ_j>)"
+}

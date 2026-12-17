@@ -16,6 +16,7 @@ import pandas as pd
 from rdkit import Chem, RDLogger
 
 from .elements import ElementAudit, audit_elements
+from .repair import repair_smiles
 from .standardize import (
     canonical_parent,
     canonical_smiles,
@@ -25,6 +26,16 @@ from .standardize import (
     standardize_mol,
     tautomer_key,
 )
+
+# Which column counts as "the same molecule" when excluding label conflicts and
+# collapsing duplicates. "canonical" is the published setting: it treats two
+# tautomers of one compound as different structures. "tautomer" is the
+# chemically stricter reading of the requirement.
+IDENTITY_COLUMNS: dict[str, str] = {
+    "canonical": "canonical_smiles",
+    "stereo": "flat_smiles",
+    "tautomer": "tautomer_key",
+}
 
 MODELLING_COLUMNS = [
     "mol_id",
@@ -48,6 +59,7 @@ AUDIT_COLUMNS = [
     "label",
     "salt_stripped",
     "ambiguous_fragments",
+    "repaired_from",
     "heavy_atom_count",
     "bond_count",
     "atoms_beyond_10",
@@ -72,6 +84,8 @@ class CleaningReport:
     rdkit_version: str = ""
     input_rows: int = 0
     invalid_rows: list[dict] = field(default_factory=list)
+    repaired_rows: list[dict] = field(default_factory=list)
+    conflict_level: str = "canonical"
     salt_rows: int = 0
     fragment_audit_rows: list[dict] = field(default_factory=list)
     ambiguous_parent_rows: int = 0
@@ -111,6 +125,8 @@ class CleaningReport:
             f"Stage 4 - elements present: {', '.join(elements.present) or 'none'}",
             f"Stage 4 - elements missing from Hannan's table: {missing_hannan}",
             f"Stage 4 - elements missing after explicit extension: {missing_extended}",
+            f"Stage 1 - valence-repaired SMILES: {len(self.repaired_rows)}",
+            f"Stage 5 - chemical identity level: {self.conflict_level}",
             f"Stage 5a - label-conflicting structures: "
             f"{len(self.conflicting_structures)} ({self.conflicting_rows} rows excluded)",
             f"Stage 5b - duplicate rows collapsed: {self.duplicates_removed}",
@@ -130,6 +146,8 @@ class CleaningReport:
             "rdkit_version": self.rdkit_version,
             "input_rows": self.input_rows,
             "invalid_rows": len(self.invalid_rows),
+            "repaired_rows": len(self.repaired_rows),
+            "conflict_level": self.conflict_level,
             "salt_rows_stripped": self.salt_rows,
             "ambiguous_parent_rows": self.ambiguous_parent_rows,
             "label_conflicting_structures": len(self.conflicting_structures),
@@ -163,6 +181,16 @@ class CleaningReport:
                     "to choose one"
                 ),
                 "duplicates": "first occurrence kept",
+                "valence_repair": (
+                    "off by default; when enabled, only the explicit nitro and "
+                    "imine-hydrogen rules in repair.py are applied and every "
+                    "substitution is logged per molecule"
+                ),
+                "chemical_identity": (
+                    "label conflicts and duplicates are resolved at the "
+                    f"{self.conflict_level!r} level; 'canonical' is the "
+                    "published setting and treats tautomers as distinct"
+                ),
                 "elements": (
                     "explicit Pauling table, no numeric fallback; missing "
                     "elements raise an error"
@@ -199,6 +227,8 @@ def clean_dataset(
     smiles_column: str = "smiles",
     label_column: str = "p_np",
     cleanup: bool = False,
+    repair_valence: bool = False,
+    conflict_level: str = "canonical",
     source: str = "",
 ) -> CleanResult:
     """Run every cleaning stage and return modelling, audit and invalid tables."""
@@ -206,11 +236,17 @@ def clean_dataset(
         raise KeyError(f"Missing SMILES column: {smiles_column!r}")
     if label_column not in frame.columns:
         raise KeyError(f"Missing label column: {label_column!r}")
+    if conflict_level not in IDENTITY_COLUMNS:
+        raise ValueError(
+            f"conflict_level must be one of {sorted(IDENTITY_COLUMNS)}, "
+            f"got {conflict_level!r}"
+        )
 
     report = CleaningReport(
         source=source,
         rdkit_version=Chem.rdBase.rdkitVersion,
         input_rows=len(frame),
+        conflict_level=conflict_level,
     )
 
     # --- Stage 1: parse ----------------------------------------------------
@@ -223,6 +259,21 @@ def clean_dataset(
         source_name = str(_row_value(row, "name", ""))
 
         mol = parse(source_smiles)
+        repaired_from = ""
+        if mol is None and repair_valence:
+            # Explicit, logged repair of the systematic N-valence errors.
+            attempt = repair_smiles(source_smiles)
+            if attempt.parsed:
+                mol = parse(attempt.repaired)
+                repaired_from = source_smiles
+                report.repaired_rows.append({
+                    "source_num": source_num,
+                    "name": source_name,
+                    "original_smiles": source_smiles,
+                    "repaired_smiles": attempt.repaired,
+                    "reasons": "; ".join(attempt.reasons),
+                    "label": label,
+                })
         if mol is None:
             report.invalid_rows.append({
                 "source_num": source_num,
@@ -272,6 +323,7 @@ def clean_dataset(
             "tautomer_key": tautomer_key(parent),
             "salt_stripped": choice.salt_stripped,
             "ambiguous_fragments": choice.ambiguous,
+            "repaired_from": repaired_from,
         })
 
     report.fragment_audit_rows = fragment_rows
@@ -292,22 +344,21 @@ def clean_dataset(
     working["excluded_reason"] = "included"
 
     # --- Stage 5a: label conflicts ----------------------------------------
+    identity = IDENTITY_COLUMNS[conflict_level]
     labels_by_structure: dict[str, set[int]] = defaultdict(set)
-    for smiles, label in zip(working["canonical_smiles"], working["label"]):
-        labels_by_structure[smiles].add(label)
+    for key, label in zip(working[identity], working["label"]):
+        labels_by_structure[key].add(label)
     conflicting = {
-        smiles for smiles, labels in labels_by_structure.items() if len(labels) > 1
+        key for key, labels in labels_by_structure.items() if len(labels) > 1
     }
     report.conflicting_structures = sorted(conflicting)
-    conflict_mask = working["canonical_smiles"].isin(conflicting)
+    conflict_mask = working[identity].isin(conflicting)
     report.conflicting_rows = int(conflict_mask.sum())
     working.loc[conflict_mask, "excluded_reason"] = "label_conflict"
 
     # --- Stage 5b: duplicates (only among label-consistent rows) ----------
     survivors = working[working["excluded_reason"] == "included"]
-    duplicate_index = survivors.index[
-        survivors.duplicated("canonical_smiles", keep="first")
-    ]
+    duplicate_index = survivors.index[survivors.duplicated(identity, keep="first")]
     report.duplicates_removed = len(duplicate_index)
     working.loc[duplicate_index, "excluded_reason"] = "duplicate"
 

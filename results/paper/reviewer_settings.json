@@ -1,0 +1,26 @@
+{
+  "renumberings_per_molecule": 12,
+  "invariance_sample": 300,
+  "fold_seeds": [
+    42,
+    7,
+    13,
+    2024,
+    99
+  ],
+  "size_split_threshold_heavy_atoms": 12,
+  "ecfp": {
+    "bits": 2048,
+    "radius": 3
+  },
+  "trivial_descriptors": [
+    "heavy_atoms",
+    "bonds",
+    "heteroatoms",
+    "rings",
+    "aromatic_atoms",
+    "sum_electronegativity",
+    "mean_electronegativity",
+    "formal_charge"
+  ]
+}

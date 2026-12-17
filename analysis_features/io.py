@@ -14,6 +14,7 @@ CLEAN_CSV = "BBBP_clean_full.csv"
 AUDIT_CSV = "BBBP_clean_audit.csv"
 INVALID_CSV = "BBBP_invalid_smiles.csv"
 FRAGMENT_CSV = "BBBP_fragment_audit.csv"
+REPAIRED_CSV = "BBBP_repaired_smiles.csv"
 LOG_TXT = "BBBP_clean_log.txt"
 SETTINGS_JSON = "BBBP_clean_settings.json"
 
@@ -54,6 +55,7 @@ def write_outputs(result: CleanResult, outdir: str | Path) -> dict[str, Path]:
         "audit": directory / AUDIT_CSV,
         "invalid": directory / INVALID_CSV,
         "fragments": directory / FRAGMENT_CSV,
+        "repaired": directory / REPAIRED_CSV,
         "log": directory / LOG_TXT,
         "settings": directory / SETTINGS_JSON,
     }
@@ -64,6 +66,15 @@ def write_outputs(result: CleanResult, outdir: str | Path) -> dict[str, Path]:
     pd.DataFrame(result.report.fragment_audit_rows).to_csv(
         paths["fragments"], index=False
     )
+    # Always written, empty when the repair stage is off, so a reader can tell
+    # "no repairs were applied" from "the file was never produced".
+    pd.DataFrame(
+        result.report.repaired_rows,
+        columns=[
+            "source_num", "name", "original_smiles",
+            "repaired_smiles", "reasons", "label",
+        ],
+    ).to_csv(paths["repaired"], index=False)
     paths["log"].write_text("\n".join(result.report.log_lines()) + "\n")
 
     settings = result.report.settings()

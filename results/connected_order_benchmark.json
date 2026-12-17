@@ -1,0 +1,236 @@
+{
+  "molecules": 1955,
+  "scaffolds": 1016,
+  "folds": 5,
+  "fold_seeds": [
+    42,
+    7,
+    13,
+    2024,
+    99
+  ],
+  "svm_C": 10.0,
+  "bootstrap": 2000,
+  "arms": [
+    {
+      "arm": "canonical",
+      "family": "BASELINE",
+      "description": "first ten heavy atoms of the canonical SMILES traversal",
+      "auc_mean": 0.8008955561944088,
+      "auc_sd": 0.009343931823456343,
+      "per_seed": [
+        0.8039301094471887,
+        0.8032927080701694,
+        0.7883740311934652,
+        0.7934935693605949,
+        0.8153873629006263
+      ],
+      "delta_vs_canonical": null,
+      "delta_ci": [
+        null,
+        null
+      ],
+      "delta_p": null
+    },
+    {
+      "arm": "central",
+      "family": "CONTROL",
+      "description": "connected walk from the topological centre; no atom chemistry",
+      "auc_mean": 0.7825095029430811,
+      "auc_sd": 0.006268631622277811,
+      "per_seed": [
+        0.7736332168877971,
+        0.7835456068670923,
+        0.7777835855351993,
+        0.786024067346755,
+        0.7915610380785614
+      ],
+      "delta_vs_canonical": -0.030213488802610485,
+      "delta_ci": [
+        -0.05727893732932756,
+        -0.0009338638487132052
+      ],
+      "delta_p": 0.046
+    },
+    {
+      "arm": "importance",
+      "family": "CONTROL",
+      "description": "ten highest-importance atoms, connectivity ignored",
+      "auc_mean": 0.8012495390092547,
+      "auc_sd": 0.009559846723875947,
+      "per_seed": [
+        0.7843456254519162,
+        0.8074474325356377,
+        0.7969571706928944,
+        0.8097226215055449,
+        0.80777484486028
+      ],
+      "delta_vs_canonical": -0.01972392685927823,
+      "delta_ci": [
+        -0.04823080441136353,
+        0.007090265275780832
+      ],
+      "delta_p": 0.15
+    },
+    {
+      "arm": "connected_importance",
+      "family": "CONNECTED",
+      "description": "connected walk from the most important atom, best neighbour first",
+      "auc_mean": 0.8347961622338959,
+      "auc_sd": 0.004879977288601431,
+      "per_seed": [
+        0.827784021117006,
+        0.8424849070904007,
+        0.8371983958974001,
+        0.8336266250831236,
+        0.8328868619815488
+      ],
+      "delta_vs_canonical": 0.0242847859730597,
+      "delta_ci": [
+        -0.002957554853874683,
+        0.05071875798072008
+      ],
+      "delta_p": 0.074
+    },
+    {
+      "arm": "scaffold_core",
+      "family": "CONNECTED",
+      "description": "Murcko scaffold first, then outwards by importance",
+      "auc_mean": 0.8286270171067495,
+      "auc_sd": 0.004578270278676531,
+      "per_seed": [
+        0.8292904081982302,
+        0.8253817874535017,
+        0.8216749862791731,
+        0.8332309716087779,
+        0.8335569319940644
+      ],
+      "delta_vs_canonical": 0.024896715767348507,
+      "delta_ci": [
+        -0.0012120195616430406,
+        0.05132484011727224
+      ],
+      "delta_p": 0.056
+    },
+    {
+      "arm": "connected_tpsa",
+      "family": "CONNECTED",
+      "description": "connected walk from the most polar atom",
+      "auc_mean": 0.8159695905821407,
+      "auc_sd": 0.006099933145757308,
+      "per_seed": [
+        0.81698231828253,
+        0.8143593898370053,
+        0.8068172908553957,
+        0.815788098162716,
+        0.825900855773056
+      ],
+      "delta_vs_canonical": 0.012846026309542213,
+      "delta_ci": [
+        -0.011979667061750429,
+        0.03869954148940496
+      ],
+      "delta_p": 0.313
+    },
+    {
+      "arm": "quotient10_mean",
+      "family": "QUOTIENT",
+      "description": "graph contracted to ten connected groups; every atom encoded",
+      "auc_mean": 0.8142968112507877,
+      "auc_sd": 0.008944920111360362,
+      "per_seed": [
+        0.8066401542540371,
+        0.8310494327272938,
+        0.8125190567040396,
+        0.8067105733127738,
+        0.814564839255794
+      ],
+      "delta_vs_canonical": 0.0023763650750798127,
+      "delta_ci": [
+        -0.024386661394170187,
+        0.03029744378222835
+      ],
+      "delta_p": 0.868
+    },
+    {
+      "arm": "quotient10_max",
+      "family": "QUOTIENT",
+      "description": "same contraction, angle from the most electronegative atom per group",
+      "auc_mean": 0.8239159094802929,
+      "auc_sd": 0.007797598604500003,
+      "per_seed": [
+        0.8222426945671333,
+        0.8367831412417568,
+        0.8187711075683791,
+        0.8141503105698281,
+        0.827632293454367
+      ],
+      "delta_vs_canonical": 0.01834930529122995,
+      "delta_ci": [
+        -0.0067168348365715886,
+        0.043179429754901764
+      ],
+      "delta_p": 0.136
+    },
+    {
+      "arm": "canonical_angles_svm",
+      "family": "CLASSICAL",
+      "description": "the circuit's own 78 gate angles, same SVM, no circuit",
+      "auc_mean": 0.7975395435683442,
+      "auc_sd": 0.007768846667123693,
+      "per_seed": [
+        0.8079723086126138,
+        0.7875711087299306,
+        0.7910397918499741,
+        0.796488920250779,
+        0.8046255883984237
+      ],
+      "delta_vs_canonical": 0.003881983492091635,
+      "delta_ci": [
+        -0.016862219513774746,
+        0.023497015395012658
+      ],
+      "delta_p": 0.703
+    },
+    {
+      "arm": "canonical_angles_rf",
+      "family": "CLASSICAL",
+      "description": "the circuit's own 78 gate angles, random forest",
+      "auc_mean": 0.8471857059474338,
+      "auc_sd": 0.007551102436418417,
+      "per_seed": [
+        0.8502295516120881,
+        0.8503478846695531,
+        0.832719888955678,
+        0.847964526217669,
+        0.8546666782821815
+      ],
+      "delta_vs_canonical": 0.04636657245143268,
+      "delta_ci": [
+        0.02801935540664988,
+        0.06403233435853542
+      ],
+      "delta_p": 0.0
+    },
+    {
+      "arm": "connected_angles_rf",
+      "family": "CLASSICAL",
+      "description": "connected-order gate angles, random forest",
+      "auc_mean": 0.8826249321218352,
+      "auc_sd": 0.003810729356886833,
+      "per_seed": [
+        0.8776312770968182,
+        0.8850180185674005,
+        0.8796284196801668,
+        0.8824822064831997,
+        0.8883647387815906
+      ],
+      "delta_vs_canonical": 0.07366500294113246,
+      "delta_ci": [
+        0.04821459576765485,
+        0.09976268863224669
+      ],
+      "delta_p": 0.0
+    }
+  ]
+}

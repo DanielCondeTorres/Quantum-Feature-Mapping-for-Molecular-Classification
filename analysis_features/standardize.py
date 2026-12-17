@@ -66,8 +66,13 @@ def choose_parent(mol: Chem.Mol) -> ParentChoice:
     ranks = [fragment_rank(fragment) for fragment in fragments]
     winner = max(range(len(fragments)), key=lambda idx: ranks[idx])
     # Ambiguous when chemistry alone (organic flag, size, heteroatoms) cannot
-    # pick a unique parent and the lexical tie-break decides.
-    tied = sum(rank[:3] == ranks[winner][:3] for rank in ranks) > 1
+    # pick a unique parent and the lexical tie-break decides between *different*
+    # structures. A tie between identical copies of one molecule (a hemihydrate
+    # or a 2:1 salt such as aminophylline, which lists theophylline twice) is
+    # not ambiguous: every candidate yields the same parent, so the choice
+    # cannot affect the result and must not be flagged for manual review.
+    tied_ranks = [rank for rank in ranks if rank[:3] == ranks[winner][:3]]
+    tied = len({rank[3] for rank in tied_ranks}) > 1
 
     infos = tuple(
         FragmentInfo(
