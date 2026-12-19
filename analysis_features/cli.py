@@ -72,6 +72,15 @@ def _confusion(args: argparse.Namespace) -> None:
     run()
 
 
+def _pse_control(args: argparse.Namespace) -> None:
+    from .pse_control import run
+    from .pse_control_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _role_importance(args: argparse.Namespace) -> None:
     from .role_importance import figure, run
 
@@ -326,6 +335,14 @@ def build_parser() -> argparse.ArgumentParser:
     roleimp.add_argument("--figure-only", action="store_true",
                          help="redraw Figure 14 from the cached CSV")
     roleimp.set_defaults(func=_role_importance)
+
+    psectl = subparsers.add_parser(
+        "pse-control",
+        help="hand PSE's own 57 gate parameters to a classical model",
+    )
+    psectl.add_argument("--figure-only", action="store_true",
+                        help="redraw Figure 15 from the cached CSV")
+    psectl.set_defaults(func=_pse_control)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)

@@ -15,7 +15,7 @@ committed under `results/paper/`.
 
 Fixed-width quantum feature maps encode a molecule by giving individual qubits
 to a handful of its atoms. We study the 10+2 map on blood–brain barrier
-permeability (BBBP) and report three findings that bear on how such maps should
+permeability (BBBP) and report four findings that bear on how such maps should
 be evaluated.
 
 **First, the published map is not a function of the molecule.** It assigns
@@ -42,10 +42,20 @@ monotonically with molecular size and falls to chance on the molecules it
 encodes *exactly*, with no truncation. Eight hand-countable descriptors reach
 0.850 and a 167-bit MACCS key reaches 0.912.
 
+**Fourth, the circuit loses to its own input.** We repair the alignment with
+**Pharmacophore Slot Embedding (PSE)**, in which each qubit holds a fixed named
+chemical role rather than a position; this is exactly invariant and raises the
+structural block from 0.744 to 0.828. PSE then admits an exact control: the
+circuit is parameterised by 57 explicit numbers, so we hand those same 57
+numbers to a classical model and remove the circuit. It scores **0.8949**
+against the circuit's 0.8453, a paired difference of +0.054 [+0.038, +0.070].
+The evolution is lossy, and PSE is best described as a competitive classical
+pharmacophore descriptor.
+
 We conclude that reported performance for this family of maps is attributable to
 aggregate composition, not to the encoded molecular structure, and we propose
-the invariance test and the backbone-ablation as minimal controls for future
-work.
+three minimal controls for future work: the invariance test, the backbone
+ablation, and the circuit against its own gate parameters.
 
 ---
 
@@ -303,6 +313,47 @@ acceptor patterns, aromatic systems, graph centrality) is discarded once the
 slot is assigned. Carrying the role-defining property into the angle is the
 obvious next experiment and is not attempted here.
 
+### 5.6 The decisive control: the circuit against its own input
+
+PSE produces, per molecule, 57 explicit numbers — 10 role rotation angles
+(0.0 where the role is absent), 45 coupling angles 1/(1+d) over every pair of
+filled roles, and 2 aggregate tail angles — and the circuit sees nothing else.
+It loads them as gate parameters, evolves a 12-qubit state and returns 78 Pauli
+moments. The control hands the same 57 numbers to a classical model directly.
+Protocol, folds, seeds and estimators are unchanged; only the circuit is removed.
+
+| given to the classifier | features | model | AUC | Δ vs the quantum arm |
+|---|---:|---|---:|---|
+| circuit, 78 Pauli moments | 78 | SVM | 0.8453 ± 0.0041 | reference |
+| circuit, 78 Pauli moments | 78 | RF | 0.8802 ± 0.0042 | +0.035 [+0.019, +0.051] |
+| **the 57 gate parameters** | 57 | **RF** | **0.8949 ± 0.0037** | **+0.054 [+0.038, +0.070]** |
+| the 57 gate parameters | 57 | SVM | 0.8368 ± 0.0051 | −0.009 [−0.024, +0.010] n.s. |
+| 10 role angles + 2 aggregates | 12 | RF | 0.8823 ± 0.0055 | +0.037 [+0.018, +0.055] |
+| 45 role–role distances | 45 | RF | 0.8775 ± 0.0028 | +0.034 [+0.016, +0.053] |
+| 10 role angles | 10 | RF | 0.7979 ± 0.0045 | −0.050 [−0.072, −0.028] |
+| 10 occupancy bits | 10 | RF | 0.7592 ± 0.0035 | −0.086 [−0.110, −0.062] |
+| 2 aggregate tails | 2 | RF | 0.7492 ± 0.0043 | −0.093 [−0.121, −0.067] |
+
+Paired bootstrap, 2000 molecule-level resamples, one shared fold seed.
+
+The circuit is **lossy**: its 78 outputs score below its own 57 inputs by
++0.054 [+0.038, +0.070]. Twelve numbers with the entire pharmacophore geometry
+deleted already reach 0.8823. Z-basis moments of this state cannot recover the
+45 coupling angles that parameterised it.
+
+The two floors rule out the deflationary readings. The signal is not merely
+which functional groups are present (occupancy alone, 0.7592) and not merely
+molecular size (the aggregate tails alone, 0.7492); the circuit beats both
+decisively. Role chemistry (0.7979) and role geometry (0.8775) carry separable
+information and combine to 0.8949.
+
+We therefore state the result as follows. PSE is a competitive **classical**
+pharmacophore descriptor — 57 interpretable numbers within 0.017 of a 167-bit
+MACCS key — and the quantum evolution placed on top of it subtracts rather than
+adds. We propose this control, the circuit against its own gate parameters, as
+a third minimal requirement alongside the invariance test and the block
+ablation.
+
 ## 6. Reading of the results
 
 1. **The published 10+2 map is ill-posed.** It is not a function of the
@@ -324,12 +375,17 @@ obvious next experiment and is not attempted here.
 4. **There is no quantum advantage here on BBBP**, and the original
    "competitive with random forest" finding reflects a weak classical baseline.
    Against MACCS the gap is 0.077 in the classical direction.
+5. **The circuit does not clear the control on its own input (§5.6).** A
+   classical model given the 57 gate parameters PSE loads scores 0.8949 against
+   the circuit's 0.8453. Until a quantum arm beats a classical model fed its own
+   circuit parameters, nothing in its score is attributable to the evolution.
 
 We do not read this as a verdict on quantum feature maps generally. We read it
 as evidence that this benchmark, at this scale, cannot distinguish a structural
 encoding from a size-and-composition proxy, and that two controls would have
-caught it: the **invariance test** (§3) and the **block ablation** (§5.1). We
-propose both as minimal requirements for future work in this area.
+caught it: the **invariance test** (§3), the **block ablation** (§5.1) and the
+**parameter control** (§5.6). We propose all three as minimal requirements for
+future work in this area.
 
 ## 7. Limitations
 
@@ -392,6 +448,12 @@ qubit is shuffled across molecules in the held-out fold, five fold seeds by
 five shuffles. Groups overlap, since a pairwise moment belongs to both of its
 qubits. Role occupancy across the dataset is printed beside each bar.
 
+**Figure 15.** The classical control on PSE's own input. Panel A: out-of-fold
+AUC for the circuit, for the 57 gate parameters handed over directly, and for
+each block of those parameters in isolation. Panel B: the paired bootstrap
+difference against the published quantum arm with its 95 % interval; an interval
+clearing zero on the right means the circuit loses to that representation.
+
 Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
 gate-angle control, ROC, atom coverage) are described in the working log.
 
@@ -408,8 +470,10 @@ python -m analysis_features reviewer-figures    # Figures 7-11
 python -m analysis_features confusion           # confusion matrices, all arms
 python -m analysis_features confusion-figures   # Figures 12-13
 python -m analysis_features role-importance     # Figure 14
+python -m analysis_features pse-control         # Figure 15
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
 size_bands,qubit_ablation,pharmacophore_blocks,pharmacophore_occupancy,
-confusion,role_importance}.csv` and `fig7`–`fig14` as PNG and PDF.
+confusion,role_importance,pse_control}.csv` and `fig7`–`fig15` as
+PNG and PDF.

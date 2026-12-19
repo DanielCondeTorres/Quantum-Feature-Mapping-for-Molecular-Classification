@@ -21,9 +21,11 @@ chemical *role* instead of a position in a list. `q0` always carries the basic a
 invariant, the ten structural qubits go from 0.744 to **0.828 AUC**, and for the first time the
 full map beats its own summary qubits.
 
-The repair fixes the mechanism. It does **not** overturn the conclusion: PSE at 0.845 AUC still
-sits below MACCS keys with a random forest at 0.912, and below a classical control fed the circuit's
-own gate angles at 0.883. We report that plainly.
+The repair fixes the mechanism. It does **not** overturn the conclusion, and the decisive control
+is the one in [§4.5](#45-does-the-circuit-add-anything-at-all): hand a classical model the **same 57
+gate parameters** the circuit is given, with no circuit at all, and it scores **0.8949** against the
+circuit's 0.8453. The quantum evolution is lossy here — it subtracts information rather than adding
+it. PSE is best described as a good *classical* pharmacophore descriptor. We report that plainly.
 
 | | AUC | balanced accuracy | permutation invariant |
 |---|---:|---:|:---:|
@@ -31,6 +33,7 @@ own gate angles at 0.883. We report that plainly.
 | 10+2, atoms in canonical order | 0.8009 | 0.744 | yes |
 | 10+2, connected backbone (CBE) | 0.8348 | 0.781 | yes |
 | **PSE — qubits are chemical roles** | **0.8453** | **0.787** | **yes** (2×10⁻¹⁷) |
+| **PSE's own 57 gate angles, no circuit** | **0.8949** | — | **yes** |
 | MACCS 167 + random forest | 0.9122 | 0.834 | yes |
 
 ---
@@ -245,7 +248,50 @@ the 78 numbers that parameterise the circuit, without running the circuit. It sc
 above every quantum arm. On this dataset, with this map, evolving the state does not add information
 that the angles did not already contain.
 
-### 4.5 Size dependence (Reviewer 2's request)
+### 4.5 Does the circuit add anything at all?
+
+![Figure 15 — the classical control on PSE's own input](results/paper/fig15_pse_control.png)
+
+This is the control a reviewer will ask for next, so we ran it.
+
+PSE builds, per molecule, a completely explicit object of **57 numbers**: 10 rotation angles (one
+per chemical role, 0.0 when the role is absent), 45 coupling angles `1/(1 + topological distance)`
+for every pair of filled roles, and 2 aggregate tail angles. The circuit never sees anything else.
+It loads those 57 numbers as gate parameters, evolves a 12-qubit state, and reports 78 Pauli
+moments. So: **hand the same 57 numbers straight to a classical model and see what is lost.**
+
+| what the classifier is given | features | model | AUC | Δ vs the published arm |
+|---|---:|---|---:|---|
+| circuit → 78 Pauli moments | 78 | SVM | 0.8453 ± 0.0041 | reference |
+| circuit → 78 Pauli moments | 78 | RF | 0.8802 ± 0.0042 | +0.035 [+0.019, +0.051] |
+| **the 57 gate angles, no circuit** | 57 | **RF** | **0.8949 ± 0.0037** | **+0.054 [+0.038, +0.070]** |
+| the 57 gate angles, no circuit | 57 | SVM | 0.8368 ± 0.0051 | −0.009 [−0.024, +0.010], *n.s.* |
+| 10 role angles + 2 aggregates | 12 | RF | 0.8823 ± 0.0055 | +0.037 [+0.018, +0.055] |
+| 45 role–role distances alone | 45 | RF | 0.8775 ± 0.0028 | +0.034 [+0.016, +0.053] |
+| 10 role angles alone | 10 | RF | 0.7979 ± 0.0045 | −0.050 [−0.072, −0.028] |
+| 10 occupancy bits alone | 10 | RF | 0.7592 ± 0.0035 | −0.086 [−0.110, −0.062] |
+| 2 aggregate tails alone | 2 | RF | 0.7492 ± 0.0043 | −0.093 [−0.121, −0.067] |
+
+Paired bootstrap over 2000 molecule-level resamples, one shared fold seed, so both score vectors
+cover the same held-out molecules.
+
+**The circuit is lossy.** Its 78 outputs score *below* its own 57 inputs, and the gap clears zero
+by a wide margin. Twelve of those numbers — ten role angles plus two aggregates, with the entire
+pharmacophore geometry deleted — already reach 0.8823, above the published quantum arm. The
+Z-basis moments of this state simply cannot recover the 45 coupling angles that went in.
+
+Two things are *not* true, and the floors in the table are what rule them out. The signal is not
+merely "which functional groups exist": ten occupancy bits reach only 0.7592, and the circuit beats
+them decisively. Nor is it merely molecular size: the two aggregate tails alone reach 0.7492. The
+role **chemistry** and the role **geometry** each carry real, separable information — 0.7979 and
+0.8775 on their own, 0.8949 together.
+
+The honest conclusion is therefore not that PSE fails. It is that **PSE is a good classical
+pharmacophore descriptor** — 57 interpretable numbers reaching 0.8949, within 0.017 of MACCS's 167
+substructure keys — and that the quantum evolution on top of it currently subtracts rather than
+adds. Any claim of quantum advantage for this family of maps has to clear this control first.
+
+### 4.6 Size dependence (Reviewer 2's request)
 
 ![Figure 9 — AUC by molecular size](results/paper/fig9_size_dependence.png)
 
@@ -269,8 +315,10 @@ whole story, but it is a large part of it.
 ## 5. Limitations, stated plainly
 
 1. **PSE is still below every strong classical baseline.** 0.845 against MACCS 0.912 and ECFP 0.882.
-2. **The gate-angle control beats it.** 0.883 from a classical model given the circuit's own
-   parameters. Running the circuit currently subtracts information rather than adding it.
+2. **The circuit loses to its own input.** A classical model given PSE's own 57 gate parameters
+   scores 0.8949 against the circuit's 0.8453 (§4.5), and the 10+2 gate-angle control scores 0.8826.
+   Running the circuit currently subtracts information rather than adding it. This is the control
+   any quantum-advantage claim for this family of maps must clear first.
 3. **Everything is noiseless simulation.** Shot noise and hardware error act against the quantum
    arms, never for them. No hardware numbers are claimed here.
 4. **The per-atom angle takes ten values.** See §2.2 — the role-selection chemistry is richer than
@@ -343,12 +391,17 @@ python -m analysis_features confusion-figures
 ```
 
 ```bash
+# does the circuit add anything to its own input?  (Figure 15)
+python -m analysis_features pse-control
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 201 tests
+# 215 tests
 pytest tests/ -q
 ```
 
@@ -375,6 +428,7 @@ written beside it as `.csv`.
 | `fig12_confusion.png` | confusion matrices, two operating points |
 | `fig13_operating_point.png` | sensitivity against specificity by arm |
 | `fig14_role_importance.png` | which chemical role the classifier leans on |
+| `fig15_pse_control.png` | the classical control on PSE's own 57 gate parameters |
 
 ---
 
@@ -392,15 +446,17 @@ analysis_features/        cleaning, encodings, experiments, figures
   reviewer_response.py    invariance, size split, baselines, ablation
   confusion.py            confusion matrices for every arm
   role_importance.py      group permutation importance
+  pse_control.py          the classical control on PSE's own gate parameters
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
+  pse_control_figure.py   Figure 15
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 docs/PAPER_DRAFT.md       the paper this repository supports
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    201 tests
+tests/                    215 tests
 ```
 
 ---
