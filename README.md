@@ -25,7 +25,10 @@ The repair fixes the mechanism. It does **not** overturn the conclusion, and the
 is the one in [§4.5](#45-does-the-circuit-add-anything-at-all): hand a classical model the **same 57
 gate parameters** the circuit is given, with no circuit at all, and it scores **0.8949** against the
 circuit's 0.8453. The quantum evolution is lossy here — it subtracts information rather than adding
-it. PSE is best described as a good *classical* pharmacophore descriptor. We report that plainly.
+it. Richer readouts do not rescue it: a ladder up to the **fidelity kernel**, which discards
+nothing, still fails to reach that number ([§4.6](#46-does-a-less-lossy-readout-close-the-gap)), so
+the deficit is in the map, not in the measurement. PSE is best described as a good *classical*
+pharmacophore descriptor. We report that plainly.
 
 | | AUC | balanced accuracy | permutation invariant |
 |---|---:|---:|:---:|
@@ -291,7 +294,56 @@ pharmacophore descriptor** — 57 interpretable numbers reaching 0.8949, within 
 substructure keys — and that the quantum evolution on top of it currently subtracts rather than
 adds. Any claim of quantum advantage for this family of maps has to clear this control first.
 
-### 4.6 Size dependence (Reviewer 2's request)
+### 4.6 Does a less lossy readout close the gap?
+
+![Figure 16 — richer readouts on PSE](results/paper/fig16_pse_quantum.png)
+
+Section 4.5 left an obvious hypothesis on the table. The circuit might be losing only because of
+**compression**: a 12-qubit state has 4096 complex amplitudes, and 12 `⟨Z_i⟩` plus 66 `⟨Z_iZ_j⟩`
+cannot recover the 45 coupling angles that were loaded, because Z-basis moments are blind to the
+phases the `Rxx` gates create. If that were the whole story, a readout that keeps more of the state
+should close the gap.
+
+We tested it with a ladder of readouts over **the same PSE states**, ending with one that discards
+nothing at all.
+
+| readout | what survives | model | AUC | Δ vs the control |
+|---|---|---|---:|---|
+| 78 `⟨Z⟩`, `⟨ZZ⟩` *(published)* | Z basis, 78 numbers | SVM | 0.8453 ± 0.0041 | −0.053 [−0.070, −0.037] |
+| 300 Pauli moments | + X and Y phases | SVM | 0.8310 ± 0.0039 | −0.070 [−0.087, −0.055] |
+| **300 Pauli moments** | + X and Y phases | **RF** | **0.8853 ± 0.0039** | **−0.012 [−0.020, −0.004]** |
+| 4096 basis probabilities | every Z-basis outcome | SVM | 0.7927 ± 0.0081 | −0.113 [−0.136, −0.092] |
+| fidelity kernel | **every amplitude** | SVC | 0.8397 ± 0.0055 | −0.050 [−0.064, −0.037] |
+| fidelity kernel, centered | every amplitude | SVC | 0.8397 ± 0.0055 | −0.051 [−0.065, −0.037] |
+| **the 57 gate parameters, no circuit** | — | RF | **0.8949 ± 0.0037** | reference |
+
+The 300 Pauli moments are `⟨X_i⟩`, `⟨Y_i⟩`, `⟨Z_i⟩` and `⟨X_iX_j⟩`, `⟨Y_iY_j⟩`, `⟨Z_iZ_j⟩`,
+`⟨X_iY_j⟩` — 36 single-qubit and 264 pair terms. The fidelity kernel is
+`K_ij = |⟨ψ_i|ψ_j⟩|²` over all 4096 amplitudes, fed to `SVC(kernel="precomputed")`; it compresses
+nothing and is the strongest form the quantum arm can take.
+
+**The hypothesis is wrong.** No readout reaches the control. The best, 300 Pauli moments with a
+random forest, still sits 0.012 below it (p = 0.003), and the fidelity kernel — the one that throws
+nothing away — scores **below the published 78-moment readout**. Compression was not the problem.
+
+Three details are worth recording, because each rules out an easy excuse:
+
+- **The phases do carry something, just not enough.** 300 Pauli moments with a random forest
+  (0.8853) beat 78 Z moments with the same forest (0.8802). The X and Y terms are real information
+  — about +0.005 of it.
+- **This is not the usual quantum-kernel pathology.** Fidelity kernels often fail by *exponential
+  concentration*, every off-diagonal entry collapsing toward zero as the register grows. Ours does
+  not: off-diagonal fidelity has mean 0.284, minimum 0.0005 and maximum 1.0. The kernel is
+  well-spread and still loses. Centering changes nothing, as expected for an SVC with a bias term.
+- **More Z-basis detail actively hurts.** The full 4096-outcome distribution is the worst arm in the
+  study at 0.7927. Most of those outcomes are near-empty and contribute noise, not signal.
+
+So the deficit is not in the measurement. It is in the map: a **fixed, non-adaptive** state
+preparation whose similarity structure happens to suit this task less well than what a random forest
+infers directly from the same 57 numbers. Nothing here is specific to simulation — the fidelity
+kernel is exactly what hardware would estimate, and shot noise could only lower it further.
+
+### 4.7 Size dependence (Reviewer 2's request)
 
 ![Figure 9 — AUC by molecular size](results/paper/fig9_size_dependence.png)
 
@@ -318,7 +370,8 @@ whole story, but it is a large part of it.
 2. **The circuit loses to its own input.** A classical model given PSE's own 57 gate parameters
    scores 0.8949 against the circuit's 0.8453 (§4.5), and the 10+2 gate-angle control scores 0.8826.
    Running the circuit currently subtracts information rather than adding it. This is the control
-   any quantum-advantage claim for this family of maps must clear first.
+   any quantum-advantage claim for this family of maps must clear first, and no readout we tried
+   clears it — including the fidelity kernel, which compresses nothing (§4.6).
 3. **Everything is noiseless simulation.** Shot noise and hardware error act against the quantum
    arms, never for them. No hardware numbers are claimed here.
 4. **The per-atom angle takes ten values.** See §2.2 — the role-selection chemistry is richer than
@@ -396,12 +449,17 @@ python -m analysis_features pse-control
 ```
 
 ```bash
+# richer readouts: Pauli-300 and the fidelity kernel  (Figure 16)
+python -m analysis_features pse-quantum
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 215 tests
+# 227 tests
 pytest tests/ -q
 ```
 
@@ -429,6 +487,7 @@ written beside it as `.csv`.
 | `fig13_operating_point.png` | sensitivity against specificity by arm |
 | `fig14_role_importance.png` | which chemical role the classifier leans on |
 | `fig15_pse_control.png` | the classical control on PSE's own 57 gate parameters |
+| `fig16_pse_quantum.png` | richer readouts: 300 Pauli moments and the fidelity kernel |
 
 ---
 
@@ -447,16 +506,18 @@ analysis_features/        cleaning, encodings, experiments, figures
   confusion.py            confusion matrices for every arm
   role_importance.py      group permutation importance
   pse_control.py          the classical control on PSE's own gate parameters
+  pse_quantum.py          Pauli-300 readout and the fidelity kernel on PSE
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
   pse_control_figure.py   Figure 15
+  pse_quantum_figure.py   Figure 16
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 docs/PAPER_DRAFT.md       the paper this repository supports
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    215 tests
+tests/                    227 tests
 ```
 
 ---

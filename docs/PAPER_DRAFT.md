@@ -49,8 +49,11 @@ structural block from 0.744 to 0.828. PSE then admits an exact control: the
 circuit is parameterised by 57 explicit numbers, so we hand those same 57
 numbers to a classical model and remove the circuit. It scores **0.8949**
 against the circuit's 0.8453, a paired difference of +0.054 [+0.038, +0.070].
-The evolution is lossy, and PSE is best described as a competitive classical
-pharmacophore descriptor.
+The evolution is lossy. A ladder of richer readouts, up to the fidelity kernel
+K_ij = |⟨ψ_i|ψ_j⟩|² which compresses nothing, fails to reach that number as
+well, so the deficit lies in the state preparation rather than in the
+measurement. PSE is best described as a competitive classical pharmacophore
+descriptor.
 
 We conclude that reported performance for this family of maps is attributable to
 aggregate composition, not to the encoded molecular structure, and we propose
@@ -354,6 +357,50 @@ adds. We propose this control, the circuit against its own gate parameters, as
 a third minimal requirement alongside the invariance test and the block
 ablation.
 
+### 5.7 Compression is not the cause: richer readouts do not close the gap
+
+Section 5.6 leaves a natural hypothesis. Z-basis moments are blind to the
+phases the Rxx layer creates, so the circuit may lose only because 78 numbers
+cannot carry a 4096-amplitude state. We tested that directly with a ladder of
+readouts over the same PSE states, ending with one that compresses nothing.
+
+| readout | what survives | model | AUC | Δ vs the control |
+|---|---|---|---:|---|
+| 78 ⟨Z⟩, ⟨ZZ⟩ (published) | Z basis | SVM | 0.8453 ± 0.0041 | −0.053 [−0.070, −0.037] |
+| 300 Pauli moments | + X, Y phases | SVM | 0.8310 ± 0.0039 | −0.070 [−0.087, −0.055] |
+| **300 Pauli moments** | + X, Y phases | **RF** | **0.8853 ± 0.0039** | **−0.012 [−0.020, −0.004]** |
+| 4096 basis probabilities | all Z outcomes | SVM | 0.7927 ± 0.0081 | −0.113 [−0.136, −0.092] |
+| fidelity kernel | **all amplitudes** | SVC | 0.8397 ± 0.0055 | −0.050 [−0.064, −0.037] |
+| fidelity kernel, centered | all amplitudes | SVC | 0.8397 ± 0.0055 | −0.051 [−0.065, −0.037] |
+| the 57 gate parameters, no circuit | — | RF | 0.8949 ± 0.0037 | reference |
+
+The Pauli set is ⟨X_i⟩, ⟨Y_i⟩, ⟨Z_i⟩ and ⟨X_iX_j⟩, ⟨Y_iY_j⟩, ⟨Z_iZ_j⟩,
+⟨X_iY_j⟩ (36 single-qubit, 264 pair). The kernel is K_ij = |⟨ψ_i|ψ_j⟩|² over
+all 4096 amplitudes with SVC(kernel="precomputed").
+
+**The hypothesis is refuted.** No readout reaches the control. The best, 300
+Pauli moments with a random forest, remains 0.012 below it (p = 0.003), and the
+fidelity kernel scores *below* the published 78-moment readout.
+
+Three observations close the obvious escape routes.
+
+1. The phases are real information but small: 300 Pauli moments with a random
+   forest (0.8853) beat 78 Z moments with the same forest (0.8802), +0.005.
+2. The failure is **not** exponential kernel concentration, the standard
+   pathology for fidelity kernels. Off-diagonal fidelity has mean 0.284,
+   minimum 0.0005, maximum 1.0: the kernel is well-spread and still loses.
+   Centering leaves it unchanged, as expected for an SVC with a bias term.
+3. More Z-basis resolution actively hurts. The full 4096-outcome distribution
+   is the weakest arm in the study (0.7927); most outcomes are near-empty and
+   contribute variance.
+
+We therefore locate the deficit in the state preparation, not in the
+measurement. The map is fixed and non-adaptive, and the similarity structure it
+induces suits this task less well than what a random forest infers from the
+same 57 parameters. This conclusion is not an artefact of simulation: the
+fidelity kernel is precisely the quantity hardware would estimate, and finite
+sampling could only degrade it.
+
 ## 6. Reading of the results
 
 1. **The published 10+2 map is ill-posed.** It is not a function of the
@@ -379,6 +426,10 @@ ablation.
    classical model given the 57 gate parameters PSE loads scores 0.8949 against
    the circuit's 0.8453. Until a quantum arm beats a classical model fed its own
    circuit parameters, nothing in its score is attributable to the evolution.
+6. **The cause is the map, not the readout (§5.7).** A ladder of readouts up to
+   the fidelity kernel, which compresses nothing, fails to reach the control.
+   Work on this family of maps should therefore go into the state preparation
+   and the chemistry it encodes, not into richer measurement.
 
 We do not read this as a verdict on quantum feature maps generally. We read it
 as evidence that this benchmark, at this scale, cannot distinguish a structural
@@ -448,6 +499,12 @@ qubit is shuffled across molecules in the held-out fold, five fold seeds by
 five shuffles. Groups overlap, since a pairwise moment belongs to both of its
 qubits. Role occupancy across the dataset is printed beside each bar.
 
+**Figure 16.** Richer readouts on the same PSE states, ordered by how much of
+the 12-qubit state survives: 78 Z-basis moments, 300 Pauli moments, the full
+4096-outcome distribution, and the fidelity kernel, which discards nothing. The
+dashed line is the classical control of §5.6. Panel B gives the paired
+bootstrap difference against that control; every interval lies left of zero.
+
 **Figure 15.** The classical control on PSE's own input. Panel A: out-of-fold
 AUC for the circuit, for the 57 gate parameters handed over directly, and for
 each block of those parameters in isolation. Panel B: the paired bootstrap
@@ -471,9 +528,10 @@ python -m analysis_features confusion           # confusion matrices, all arms
 python -m analysis_features confusion-figures   # Figures 12-13
 python -m analysis_features role-importance     # Figure 14
 python -m analysis_features pse-control         # Figure 15
+python -m analysis_features pse-quantum         # Figure 16
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
 size_bands,qubit_ablation,pharmacophore_blocks,pharmacophore_occupancy,
-confusion,role_importance,pse_control}.csv` and `fig7`–`fig15` as
-PNG and PDF.
+confusion,role_importance,pse_control,pse_quantum}.csv` and
+`fig7`–`fig16` as PNG and PDF.

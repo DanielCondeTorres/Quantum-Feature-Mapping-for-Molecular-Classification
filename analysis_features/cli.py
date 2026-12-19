@@ -81,6 +81,15 @@ def _pse_control(args: argparse.Namespace) -> None:
     figure()
 
 
+def _pse_quantum(args: argparse.Namespace) -> None:
+    from .pse_quantum import run
+    from .pse_quantum_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _role_importance(args: argparse.Namespace) -> None:
     from .role_importance import figure, run
 
@@ -343,6 +352,14 @@ def build_parser() -> argparse.ArgumentParser:
     psectl.add_argument("--figure-only", action="store_true",
                         help="redraw Figure 15 from the cached CSV")
     psectl.set_defaults(func=_pse_control)
+
+    pseq = subparsers.add_parser(
+        "pse-quantum",
+        help="richer readouts on PSE: 300 Pauli moments and the fidelity kernel",
+    )
+    pseq.add_argument("--figure-only", action="store_true",
+                      help="redraw Figure 16 from the cached CSV")
+    pseq.set_defaults(func=_pse_quantum)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)
