@@ -431,10 +431,86 @@ the 1955 molecules that angle takes only **ten distinct values**, and 93 % of
 occupied slots carry C, N or O — three values. The richer per-atom chemistry
 used to *select* the role (Crippen logP, per-atom TPSA, donor and acceptor
 patterns, aromatic systems, graph centrality) is discarded once the slot is
-assigned. Carrying the role-defining property into the angle is the obvious next
-experiment and is not attempted here.
+assigned. Section 7.4 carries it through instead.
 
 ---
+
+### 7.4 Carrying each role's chemistry into its angle
+
+The objection in §7.3 is the most visible one left in the method, so we close
+it. Each role's rotation now encodes **the property that defines that role**:
+
+| qubit | role | property in the angle | fixed range |
+|---|---|---|---|
+| q0 | basic amine | Gasteiger partial charge | (−0.60, 0.45) |
+| q1 | H-bond donor | per-atom TPSA | (0, 30) |
+| q2 | H-bond acceptor | per-atom TPSA | (0, 30) |
+| q3 | most lipophilic | Crippen logP contribution | (−1.5, 1.0) |
+| q4 | most polar | per-atom TPSA | (0, 30) |
+| q5 | aromatic system 1 | size of the fused system | (5, 16) |
+| q6 | aromatic system 2 | size of the fused system | (5, 16) |
+| q7 | halogen | Pauling electronegativity (unchanged) | (2.0, 4.0) |
+| q8 | acyl centre | Gasteiger partial charge | (−0.60, 0.45) |
+| q9 | topological centre | eccentricity ÷ graph diameter | (0.4, 1.0) |
+
+Every range is a fixed constant taken from the parameter tables (Ertl 2000 for
+TPSA, Wildman & Crippen 1999 for logP) and from standard chemistry, **not a
+min–max over BBBP**. This matters beyond tidiness: a dataset normalisation
+would have made the encoding depend on data and invalidated the parameter-free
+premise of §9.2. Angles occupy [0.35, 1.55], mirroring the span the Pauling
+rule actually takes, with the floor well clear of zero so that a present role is
+never confusable with an absent one. The assignment, the 45 couplings, the two
+tails, the readout, the folds, the seeds and the estimators are untouched, so
+any difference is attributable to the rotation rule alone.
+
+Two choices are worth recording. Ertl's per-atom TPSA places its contribution
+on the **oxygen**, so a carbonyl *carbon* scores 0.0 and that channel would have
+been constant; the acyl centre therefore carries partial charge. And q9 uses
+*relative* eccentricity, because the raw value grows with the molecule and would
+have handed the map an explicit size channel — precisely the proxy this study
+accuses it of exploiting.
+
+**The stated limitation is removed.** Distinct rotation angles across the 1955
+molecules rise from **10 to 2081**. The gain is not uniform, which is itself
+informative: the two partial-charge channels become effectively continuous
+(1 → 1001 for the basic amine, 2 → 985 for the acyl centre), while the
+TPSA-based channels barely move (3 → 7, 3 → 5) because Ertl's table is itself
+discrete, and the halogen channel is unchanged by design.
+
+**The verdict is not.**
+
+| arm | Pauling angles | per-role angles |
+|---|---:|---:|
+| circuit, 78 moments + SVM | 0.8453 ± 0.0041 | 0.8423 ± 0.0081 |
+| circuit, 78 moments + RF | 0.8802 ± 0.0042 | 0.8695 ± 0.0034 |
+| **backbone block only, 55 features + SVM** | 0.8281 ± 0.0042 | **0.8339 ± 0.0052** |
+| **57 parameters + RF (no circuit)** | 0.8949 ± 0.0037 | **0.8982 ± 0.0028** |
+
+(Figure 18.) Three things happen. The **structural block improves**, 0.8281 →
+0.8339; it is the arm the angle lives in and the only one that gains, and
+against the published full map it moves from −0.0144 (p = 0.050) to −0.0025
+(p = 0.771), so the ten role qubits alone become statistically indistinguishable
+from the whole published twelve-qubit encoding. The **full circuit does not
+improve**: −0.0003 [−0.0132, +0.0117], p = 0.966, and with a random forest it is
+actively worse, the near-continuous charge channels adding variance the Z-basis
+readout cannot use. And the **classical control improves as well**, 0.8949 →
+0.8982.
+
+That last point is the structural reason this experiment could not have gone
+otherwise, and we state it as a prediction made before the measurement: the 57
+gate parameters are the circuit's entire input, so a richer angle enriches the
+control by the same amount it enriches the circuit. The decisive quantity is
+therefore unchanged:
+
+| rotation rule | control − circuit | 95 % CI | p |
+|---|---:|---|---:|
+| Pauling, θ = 0.1·χ² | +0.0531 | [+0.0366, +0.0694] | 0.000 |
+| per-role property | **+0.0583** | [+0.0429, +0.0748] | 0.000 |
+
+The gap does not close; it widens slightly. We report this as a closed
+objection rather than a finding: the method is now free of the criticism that
+it discards the chemistry it selects on, and no conclusion in this paper
+changes.
 
 ## 8. Control 3 — Does the circuit beat its own input?
 
@@ -637,12 +713,18 @@ to invalidate a quantum-advantage claim.
 ### 10.3 Where we would look next
 
 The deficit is located in the state preparation (§9.1), so that is where work
-should go. Two directions follow directly from our own limitations. First, the
-rotation angle currently takes ten distinct values and discards the per-atom
-chemistry used to select the role (§7.3); carrying the role-defining property
-into the angle is the obvious experiment. Second, every arm here is a *fixed*
-map; a trainable encoding is a different object and is not tested by these
-results, though it would still have to clear the control of §8.
+should go — but not, on this evidence, by enriching what each qubit carries. We
+tried the obvious version of that in §7.4 and it moved the structural block
+without moving the verdict, for a structural reason that generalises: anything
+added to the gate parameters is added to the classical control at the same time.
+
+Two directions remain. First, the *entanglement* rather than the rotations: the
+coupling rule here is a fixed function of graph distance, and the control shows
+that the 45 coupling angles already carry most of what the map has (0.8775 on
+their own). Whether a circuit can extract more from them than a forest does is
+an open question that §8's control would decide cleanly. Second, every arm here
+is a *fixed* map; a trainable encoding is a different object and is not tested
+by these results, though it would still have to clear the control of §8.
 
 ---
 
@@ -657,8 +739,11 @@ results, though it would still have to clear the control of §8.
 - **CBE's gain is suggestive, not significant** (p = 0.074).
 - **The ≤10-atom band has seven negatives.** It is reported as part of a
   five-band trend, never alone.
-- **The PSE angle is still Pauling electronegativity**, taking ten distinct
-  values, with 93 % of occupied slots carrying C, N or O (§7.3).
+- **Enriching the rotation angle does not help** (§7.4). Per-role properties
+  raise the angle resolution from 10 distinct values to 2081 and improve the
+  structural block, but leave the full circuit unchanged (p = 0.97) and widen
+  its gap to its own input. We report the published Pauling rule as the primary
+  encoding throughout for that reason.
 - **Role assignment is greedy**, not a global optimum, and depends on a canonical
   tie-break. It is deterministic and invariant, but not proven optimal.
 - **Label ceiling.** BBBP mixes passive permeability with carrier-mediated
@@ -728,6 +813,14 @@ with 50 molecules. Panel B: the same data as a difference against that baseline.
 No curve crosses zero at any size, and the PSE gaps are widest at the smallest
 training sets.
 
+**Figure 18 — A richer rotation angle, and a verdict that does not move.**
+Panel A is a slope chart: each row is one arm, with its score under the
+published Pauling rotation and under the per-role property joined by a line, so
+the shift is read directly. Colour and marker shape both encode the rotation
+rule. Panel B is the quantity the experiment exists for — the distance between
+the circuit and a classical model given the circuit's own input — under each
+rule, with 95 % paired-bootstrap intervals.
+
 Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
 gate-angle control, ROC, atom coverage) are described in `docs/WORKING_LOG.md`.
 
@@ -749,10 +842,11 @@ python -m analysis_features role-importance     # Figure 14
 python -m analysis_features pse-control         # Figure 15  (Control 3)
 python -m analysis_features pse-quantum         # Figure 16
 python -m analysis_features learning-curves     # Figure 17
-pytest tests/ -q                                # 246 tests
+python -m analysis_features role-angles         # Figure 18
+pytest tests/ -q                                # 306 tests
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
 size_bands,qubit_ablation,pharmacophore_blocks,pharmacophore_occupancy,
-confusion,role_importance,pse_control,pse_quantum,learning_curves}.csv` and
-`fig7`–`fig17` as PNG and PDF.
+confusion,role_importance,pse_control,pse_quantum,learning_curves,role_angles,
+role_angle_gaps,angle_resolution}.csv` and `fig7`–`fig18` as PNG and PDF.

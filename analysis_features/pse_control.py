@@ -65,6 +65,7 @@ from .pharmacophore_embedding import (
     slot_angle,
 )
 from .reviewer_response import _auc_over_seeds, _out_of_fold
+from .role_angles import role_angles
 from .standardize import parse
 
 RDLogger.DisableLog("rdApp.*")
@@ -78,7 +79,7 @@ DISTANCE_BLOCK = list(range(N_BACKBONE, N_BACKBONE + len(ROLE_PAIRS)))
 TAIL_BLOCK = [N_PARAMETERS - 2, N_PARAMETERS - 1]
 
 
-def pse_parameters(smiles: str) -> np.ndarray:
+def pse_parameters(smiles: str, angle_mode: str = "pauling") -> np.ndarray:
     """The 57 gate parameters PSE would load, as a plain feature vector.
 
     This is *exactly* the circuit's input, in the same order and with the same
@@ -93,8 +94,10 @@ def pse_parameters(smiles: str) -> np.ndarray:
     assignment = assign_slots(mol)
     distances = Chem.GetDistanceMatrix(mol)
 
+    # The same helper the circuit calls, so the control cannot drift from the
+    # gate parameters it is supposed to mirror.
     angles = np.asarray(
-        [slot_angle(mol, idx) for idx in assignment], dtype=float
+        role_angles(mol, assignment, angle_mode), dtype=float
     )
 
     couplings = np.zeros(len(ROLE_PAIRS), dtype=float)

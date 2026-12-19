@@ -90,6 +90,15 @@ def _pse_quantum(args: argparse.Namespace) -> None:
     figure()
 
 
+def _role_angle_benchmark(args: argparse.Namespace) -> None:
+    from .role_angle_benchmark import run
+    from .role_angle_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _learning_curves(args: argparse.Namespace) -> None:
     from .learning_curves import run
     from .learning_curves_figure import figure
@@ -377,6 +386,14 @@ def build_parser() -> argparse.ArgumentParser:
     curves.add_argument("--figure-only", action="store_true",
                         help="redraw Figure 17 from the cached CSV")
     curves.set_defaults(func=_learning_curves)
+
+    angles = subparsers.add_parser(
+        "role-angles",
+        help="carry each role's own chemistry into its rotation angle",
+    )
+    angles.add_argument("--figure-only", action="store_true",
+                        help="redraw Figure 18 from the cached CSV")
+    angles.set_defaults(func=_role_angle_benchmark)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)

@@ -1,0 +1,12 @@
+qubit,role,distinct_pauling,distinct_role
+0,basic_amine,1,1001
+1,hbond_donor,3,7
+2,hbond_acceptor,3,5
+3,lipophilic,9,28
+4,polar,6,19
+5,aromatic_1,3,10
+6,aromatic_2,4,4
+7,halogen,4,4
+8,acyl_centre,2,985
+9,topological_centre,5,36
+-1,ALL SLOTS POOLED,10,2081

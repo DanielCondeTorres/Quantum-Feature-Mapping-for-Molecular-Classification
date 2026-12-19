@@ -30,7 +30,10 @@ nothing, still fails to reach that number ([§4.6](#46-does-a-less-lossy-readout
 the deficit is in the map, not in the measurement. Nor does scarce data rescue it: learning curves
 from 50 to 1500 training molecules show **no crossover at any size**, and the quantum gap is widest
 exactly where data is scarcest ([§4.7](#47-does-scarce-data-favour-the-fixed-quantum-map-no)). PSE
-is best described as a good *classical* pharmacophore descriptor. We report that plainly.
+is best described as a good *classical* pharmacophore descriptor. Enriching the rotation angle with
+each role's own chemistry — the obvious remaining objection to the method — raises the angle
+resolution from ten distinct values to 2081 and still does not close the gap
+([§4.8](#48-does-a-richer-rotation-angle-change-the-verdict-no)). We report that plainly.
 
 | | AUC | balanced accuracy | permutation invariant |
 |---|---:|---:|:---:|
@@ -405,7 +408,98 @@ at any size, which is why PSE could not have won this way either.
 This closes the last open direction. The low-data regime was the remaining place where a fixed,
 parameter-free quantum map had a principled reason to come out ahead, and on BBBP it does not.
 
-### 4.8 Size dependence (Reviewer 2's request)
+### 4.8 Does a richer rotation angle change the verdict? No.
+
+![Figure 18 — per-role rotation angles](results/paper/fig18_role_angles.png)
+
+PSE aligns the qubits but not the numbers. The rotation stayed θ = 0.1·χ² with χ the Pauling
+electronegativity, exactly as published — which takes **ten distinct values** across the dataset,
+three of them covering 93 % of occupied slots. The chemistry used to *select* each role was thrown
+away the moment the slot was filled. That was the most visible objection left in the method, so we
+closed it: each role's angle now carries **the property that defines that role**.
+
+| qubit | role | property now in the angle | fixed range |
+|---|---|---|---|
+| q0 | basic amine | Gasteiger partial charge | (−0.60, 0.45) |
+| q1 | H-bond donor | per-atom TPSA | (0, 30) |
+| q2 | H-bond acceptor | per-atom TPSA | (0, 30) |
+| q3 | most lipophilic | Crippen logP contribution | (−1.5, 1.0) |
+| q4 | most polar | per-atom TPSA | (0, 30) |
+| q5 | aromatic system 1 | size of the fused system | (5, 16) |
+| q6 | aromatic system 2 | size of the fused system | (5, 16) |
+| q7 | halogen | Pauling electronegativity (unchanged) | (2.0, 4.0) |
+| q8 | acyl centre | Gasteiger partial charge | (−0.60, 0.45) |
+| q9 | topological centre | eccentricity ÷ graph diameter | (0.4, 1.0) |
+
+Every range is a **fixed constant** from the parameter tables (Ertl for TPSA, Wildman–Crippen for
+logP) and standard chemistry — never a min–max over BBBP. A dataset normalisation would have
+quietly broken the claim in §4.7 that the encoding has no parameters estimated from data. Angles
+land in [0.35, 1.55], mirroring the span the Pauling rule occupies; the floor is well above zero so
+a present role is never confusable with an absent one, which stays at exactly 0.0.
+
+Two design notes. Per-atom TPSA puts its contribution on the **oxygen**, so a carbonyl *carbon*
+scores 0.0 — the acyl channel would have been constant, and uses partial charge instead. And q9 is
+*relative* eccentricity: the raw value grows with the molecule, which would have handed the map an
+explicit size channel, the very thing this study criticises it for proxying.
+
+**The limitation is closed as stated.** Distinct rotation angles produced across the 1955 molecules:
+
+| role | Pauling | per-role property |
+|---|---:|---:|
+| basic amine | 1 | **1001** |
+| acyl centre | 2 | **985** |
+| topological centre | 5 | 36 |
+| most lipophilic | 9 | 28 |
+| most polar | 6 | 19 |
+| aromatic system 1 | 3 | 10 |
+| H-bond donor | 3 | 7 |
+| H-bond acceptor | 3 | 5 |
+| aromatic system 2 | 4 | 4 |
+| halogen | 4 | 4 |
+| **all slots pooled** | **10** | **2081** |
+
+The gain is not uniform, and that is worth knowing: the two partial-charge channels become
+effectively continuous, while the TPSA channels barely move because Ertl's table is itself
+discrete. The halogen channel is unchanged by design — electronegativity already *was* its defining
+property.
+
+**And the verdict does not move.** Only the ten backbone rotations differ between the two rules;
+assignment, couplings, tails, readout, folds, seeds and estimators are identical.
+
+| arm | Pauling angles | per-role angles |
+|---|---:|---:|
+| circuit, 78 moments + SVM | 0.8453 ± 0.0041 | 0.8423 ± 0.0081 |
+| circuit, 78 moments + RF | 0.8802 ± 0.0042 | 0.8695 ± 0.0034 |
+| **backbone block only, 55 features + SVM** | 0.8281 ± 0.0042 | **0.8339 ± 0.0052** |
+| **57 parameters + RF (no circuit)** | 0.8949 ± 0.0037 | **0.8982 ± 0.0028** |
+
+Three things happen, and only one of them is good news:
+
+- **The structural block improves**, 0.8281 → 0.8339. This is the arm the angle actually lives in,
+  and it is the only one that gains. Against the published full map it goes from −0.0144 (p = 0.050)
+  to −0.0025 (p = 0.771): the ten role qubits alone are now statistically indistinguishable from the
+  whole twelve-qubit published encoding.
+- **The full circuit does not improve.** 0.8453 → 0.8423, a paired difference of −0.0003
+  [−0.0132, +0.0117], p = 0.966 — indistinguishable. With a random forest it is actively worse
+  (0.8802 → 0.8695): the near-continuous charge channels add variance the Z-basis readout cannot
+  turn into signal.
+- **The classical control improves too**, 0.8949 → 0.8982, which is exactly the point. The 57 gate
+  parameters are the circuit's entire input, so a richer angle enriches the control by the same
+  amount it enriches the circuit.
+
+So the decisive quantity is unchanged:
+
+| rotation rule | control − circuit | 95 % CI | p |
+|---|---:|---|---:|
+| Pauling, θ = 0.1·χ² | +0.0531 | [+0.0366, +0.0694] | 0.000 |
+| per-role property | **+0.0583** | [+0.0429, +0.0748] | 0.000 |
+
+The gap does not close. It widens slightly. This is the result we expected and said so before
+running it — a better angle cannot separate the circuit from its own input, because it is *part of*
+that input. The experiment removes an objection to the method without changing a single conclusion,
+which is why it is reported here and not promoted to the headline.
+
+### 4.9 Size dependence (Reviewer 2's request)
 
 ![Figure 9 — AUC by molecular size](results/paper/fig9_size_dependence.png)
 
@@ -439,8 +533,12 @@ whole story, but it is a large part of it.
    molecules there is no crossover, and the PSE gap to MACCS is widest at the smallest size (§4.7).
 4. **Everything is noiseless simulation.** Shot noise and hardware error act against the quantum
    arms, never for them. No hardware numbers are claimed here.
-5. **The per-atom angle takes ten values.** See §2.2 — the role-selection chemistry is richer than
-   the number it is collapsed onto.
+5. **A richer rotation angle does not rescue it.** The published rotation collapses each role onto
+   one of ten electronegativity values. Carrying each role's *defining* property into its angle
+   instead raises the resolution to 2081 distinct values and does improve the structural block
+   (0.8281 → 0.8339), but leaves the full circuit unchanged (p = 0.97) and **widens** the gap to
+   its own input, from +0.053 to +0.058 (§4.8). A better angle feeds the control as much as the
+   circuit.
 6. **The labels have an irreducible ceiling.** BBBP mixes passive diffusion with active transport
    (L-DOPA crosses via LAT1, not by partitioning) and retains a handful of contradictory
    tautomer pairs. See [`docs/WORKING_LOG.md`](docs/WORKING_LOG.md) §1.3 and §1.5.
@@ -524,12 +622,17 @@ python -m analysis_features learning-curves
 ```
 
 ```bash
+# each role's own chemistry in its rotation angle  (Figure 18)
+python -m analysis_features role-angles
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 246 tests
+# 306 tests
 pytest tests/ -q
 ```
 
@@ -559,6 +662,7 @@ written beside it as `.csv`.
 | `fig15_pse_control.png` | the classical control on PSE's own 57 gate parameters |
 | `fig16_pse_quantum.png` | richer readouts: 300 Pauli moments and the fidelity kernel |
 | `fig17_learning_curves.png` | AUC against training-set size, and the gap that never closes |
+| `fig18_role_angles.png` | per-role rotation angles against the published Pauling rule |
 
 ---
 
@@ -579,18 +683,21 @@ analysis_features/        cleaning, encodings, experiments, figures
   pse_control.py          the classical control on PSE's own gate parameters
   pse_quantum.py          Pauli-300 readout and the fidelity kernel on PSE
   learning_curves.py      AUC against training-set size, every arm on shared draws
+  role_angles.py          per-role rotation angles and their fixed scaling
+  role_angle_benchmark.py the per-role angle against the published rule
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
   pse_control_figure.py   Figure 15
   pse_quantum_figure.py   Figure 16
   learning_curves_figure.py    Figure 17
+  role_angle_figure.py    Figure 18
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 docs/PAPER_DRAFT.md       the paper this repository supports
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    246 tests
+tests/                    306 tests
 ```
 
 ---

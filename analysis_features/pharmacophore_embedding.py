@@ -227,17 +227,28 @@ def slot_angle(mol: Chem.Mol, atom_index: int | None) -> float:
     return ALPHA * electronegativity(symbol) ** 2
 
 
-def pharmacophore_statevector(mol: Chem.Mol):
-    """Evolve |0...0> through the role-aligned circuit."""
+def pharmacophore_statevector(mol: Chem.Mol, angle_mode: str = "pauling"):
+    """Evolve |0...0> through the role-aligned circuit.
+
+    ``angle_mode="pauling"`` is the published rotation, theta = ALPHA * chi^2.
+    ``angle_mode="role"`` instead writes the property that *defines* each role
+    into its own angle; see :mod:`analysis_features.role_angles`. Only the ten
+    backbone rotations change - the slot assignment, the couplings, the tails,
+    the readout and the estimator are identical, so the two can be compared
+    with nothing else moving.
+    """
+    from .role_angles import role_angles as _role_angles
+
     assignment = assign_slots(mol)
     distances = Chem.GetDistanceMatrix(mol)
+    angles = _role_angles(mol, assignment, angle_mode)
 
     state = np.zeros(1 << N_QUBITS, dtype=np.complex128)
     state[0] = 1.0
 
     slots: list[SlotAssignment] = []
     for qubit, atom_index in enumerate(assignment):
-        angle = slot_angle(mol, atom_index)
+        angle = angles[qubit]
         if angle:
             _apply_ry(state, angle, qubit)
         slots.append(SlotAssignment(
@@ -280,14 +291,15 @@ class PharmacophoreResult:
     filled_roles: int
 
 
-def pharmacophore_embed(smiles: str, readout: str = "moments"
-                        ) -> PharmacophoreResult:
+def pharmacophore_embed(smiles: str, readout: str = "moments",
+                        angle_mode: str = "pauling") -> PharmacophoreResult:
     from .standardize import parse
 
     mol = parse(smiles)
     if mol is None:
         raise ValueError(f"could not parse {smiles!r}")
-    state, slots, tail_angles, gates = pharmacophore_statevector(mol)
+    state, slots, tail_angles, gates = pharmacophore_statevector(
+        mol, angle_mode)
     distribution = probabilities(state)
     features = (pauli_z_moments(distribution) if readout == "moments"
                 else distribution)

@@ -1,0 +1,3 @@
+rule,circuit_arm,control_arm,delta,ci_low,ci_high,p_value,verdict
+Pauling,"circuit, Pauling angles + SVM","57 parameters, Pauling angles + RF (no circuit)",0.05306687474910015,0.03659372901087801,0.0694489774612648,0.0,gap intact
+role,"circuit, role angles + SVM","57 parameters, role angles + RF (no circuit)",0.05826747777492496,0.042873813558963095,0.07480768592234112,0.0,gap intact
