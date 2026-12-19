@@ -66,6 +66,26 @@ def _pharmacophore(args: argparse.Namespace) -> None:
     run_benchmark()
 
 
+def _confusion(args: argparse.Namespace) -> None:
+    from .confusion import run
+
+    run()
+
+
+def _role_importance(args: argparse.Namespace) -> None:
+    from .role_importance import figure, run
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
+def _confusion_figures(args: argparse.Namespace) -> None:
+    from .confusion_figures import run
+
+    run()
+
+
 def _reviewer_figures(args: argparse.Namespace) -> None:
     from .reviewer_figures import run
 
@@ -289,6 +309,23 @@ def build_parser() -> argparse.ArgumentParser:
         "pharmacophore", help="benchmark the chemical-role qubit assignment"
     )
     pharmacophore.set_defaults(func=_pharmacophore)
+
+    confusion = subparsers.add_parser(
+        "confusion", help="out-of-fold confusion matrices for every arm"
+    )
+    confusion.set_defaults(func=_confusion)
+
+    conffigs = subparsers.add_parser(
+        "confusion-figures", help="Figures 12-13, confusion matrices"
+    )
+    conffigs.set_defaults(func=_confusion_figures)
+
+    roleimp = subparsers.add_parser(
+        "role-importance", help="which chemical role the classifier leans on"
+    )
+    roleimp.add_argument("--figure-only", action="store_true",
+                         help="redraw Figure 14 from the cached CSV")
+    roleimp.set_defaults(func=_role_importance)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)

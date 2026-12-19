@@ -267,6 +267,42 @@ below the classical baselines of §5.3 (MACCS 0.912, ECFP 0.882, gate-angle RF
 0.883) and below eight hand-countable counts with a random forest (0.850). PSE
 repairs the mechanism; it does not reverse the conclusion.
 
+### 5.5 What the models actually call, and what the roles are worth
+
+AUC is a ranking score and says nothing about the calls a deployed model would
+make. BBBP is 76.4 % permeable, so a classifier that answers "permeable" to
+everything already scores 0.764 accuracy with specificity 0. We therefore
+report confusion matrices at two operating points: the native threshold (SVM
+decision function at 0, random forest at 0.5) and the balanced threshold
+(Youden's J on the out-of-fold scores). Counts are averaged over the five fold
+seeds (Figure 12).
+
+At the balanced threshold PSE reaches sensitivity 0.848, specificity 0.726,
+balanced accuracy 0.787 and MCC 0.539, against 0.834 / 0.607 for MACCS with a
+random forest and 0.744 / 0.455 for the canonical 10+2 map (Figure 13). The
+ordering by MCC matches the ordering by AUC with one exception: ECFP overtakes
+MACCS once the threshold is tuned.
+
+Group permutation importance on the PSE readout (Figure 14) attributes the
+score to named chemistry. Scrambling the topological-centre qubit costs 0.127
+AUC, the H-bond donor qubit 0.122 and the chemical summary qubit 0.109; the
+weakest, the second aromatic system, still costs 0.025. Every role contributes,
+which is the direct counterpart of the block ablation in §5.1: under the
+positional encodings the structural qubits were inert, and under PSE they are
+not. The ranking is also chemically unsurprising for passive permeation —
+donors and the acyl centre as penalties, lipophilicity as a reward, the
+topological centre as a shape-and-size channel.
+
+A limitation sits underneath all of this. PSE changes **which** atom occupies a
+qubit, not the number written there: the single-qubit angle remains
+theta = 0.1 chi^2 with chi the Pauling electronegativity, exactly as published.
+Across the 1955 molecules that angle takes only ten distinct values, and 93 %
+of occupied slots carry C, N or O, i.e. three values. The richer per-atom
+chemistry used to *select* the role (Crippen log P, per-atom TPSA, donor and
+acceptor patterns, aromatic systems, graph centrality) is discarded once the
+slot is assigned. Carrying the role-defining property into the angle is the
+obvious next experiment and is not attempted here.
+
 ## 6. Reading of the results
 
 1. **The published 10+2 map is ill-posed.** It is not a function of the
@@ -338,8 +374,26 @@ PSE, each qubit holds a named chemical role, or a dot where the molecule has
 none. (C) The block ablation: the ten structural qubits alone reach 0.744 when
 they hold whatever atom came first and 0.828 when they hold chemical roles.
 
+**Figure 12 — What each model actually calls.** Confusion matrices out of
+fold, counts averaged over five scaffold-grouped 5-fold splits, shading by row
+rate. Columns: the majority-class baseline, the published 10+2 encoding, PSE,
+and MACCS with a random forest. Top row at the native threshold, bottom row at
+Youden's J. At the native threshold every arm inherits the majority class and
+misses most BBB− molecules.
+
+**Figure 13 — Sensitivity against specificity at a fair operating point.**
+Youden's J on the out-of-fold scores, arms ordered by Matthews correlation,
+with MCC printed per arm. A model that always answers BBB+ sits at specificity
+0.
+
+**Figure 14 — What the classifier leans on, role by role.** Group permutation
+importance on the PSE readout: AUC lost when every feature belonging to one
+qubit is shuffled across molecules in the held-out fold, five fold seeds by
+five shuffles. Groups overlap, since a pairwise moment belongs to both of its
+qubits. Role occupancy across the dataset is printed beside each bar.
+
 Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
-gate-angle control, ROC, atom coverage) are described in README §1.8.
+gate-angle control, ROC, atom coverage) are described in the working log.
 
 ## 9. Reproducing
 
@@ -351,7 +405,11 @@ python -m analysis_features paper-figures       # Figures 1-6
 python -m analysis_features reviewer-response   # invariance, baselines, ablation
 python -m analysis_features pharmacophore       # PSE block ablation
 python -m analysis_features reviewer-figures    # Figures 7-11
+python -m analysis_features confusion           # confusion matrices, all arms
+python -m analysis_features confusion-figures   # Figures 12-13
+python -m analysis_features role-importance     # Figure 14
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
-size_bands,qubit_ablation}.csv` and `fig7`–`fig10` as PNG and PDF.
+size_bands,qubit_ablation,pharmacophore_blocks,pharmacophore_occupancy,
+confusion,role_importance}.csv` and `fig7`–`fig14` as PNG and PDF.
