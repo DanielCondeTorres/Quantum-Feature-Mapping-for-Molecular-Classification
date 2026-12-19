@@ -90,6 +90,15 @@ def _pse_quantum(args: argparse.Namespace) -> None:
     figure()
 
 
+def _learning_curves(args: argparse.Namespace) -> None:
+    from .learning_curves import run
+    from .learning_curves_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _role_importance(args: argparse.Namespace) -> None:
     from .role_importance import figure, run
 
@@ -360,6 +369,14 @@ def build_parser() -> argparse.ArgumentParser:
     pseq.add_argument("--figure-only", action="store_true",
                       help="redraw Figure 16 from the cached CSV")
     pseq.set_defaults(func=_pse_quantum)
+
+    curves = subparsers.add_parser(
+        "learning-curves",
+        help="AUC against training-set size: does a fixed map win at low data?",
+    )
+    curves.add_argument("--figure-only", action="store_true",
+                        help="redraw Figure 17 from the cached CSV")
+    curves.set_defaults(func=_learning_curves)
 
     clean = subparsers.add_parser("clean", help="run the cleaning pipeline")
     clean.add_argument("--raw", type=Path, default=DEFAULT_RAW)

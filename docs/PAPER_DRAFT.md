@@ -15,7 +15,7 @@ committed under `results/paper/`.
 
 Fixed-width quantum feature maps encode a molecule by giving individual qubits
 to a handful of its atoms. We study the 10+2 map on blood–brain barrier
-permeability (BBBP) and report four findings that bear on how such maps should
+permeability (BBBP) and report five findings that bear on how such maps should
 be evaluated.
 
 **First, the published map is not a function of the molecule.** It assigns
@@ -54,6 +54,16 @@ K_ij = |⟨ψ_i|ψ_j⟩|² which compresses nothing, fails to reach that number 
 well, so the deficit lies in the state preparation rather than in the
 measurement. PSE is best described as a competitive classical pharmacophore
 descriptor.
+
+**Fifth, scarcity does not favour the fixed map either.** A parameter-free
+encoding should in principle degrade more slowly than a model that must learn
+its features, which predicts a crossover at small training sets. We measure
+learning curves from 50 to 1500 training molecules on a fixed scaffold-disjoint
+test fold, handing every arm identical training subsets. There is no crossover
+at any size: MACCS leads throughout, and the PSE gap is **widest at the smallest
+training set** (−0.102 at 50 molecules against −0.069 at 1500). A
+lowest-dimensional control of eight hand-counted descriptors is likewise not
+favoured by scarcity, so the result is not an artefact of feature dimension.
 
 We conclude that reported performance for this family of maps is attributable to
 aggregate composition, not to the encoded molecular structure, and we propose
@@ -401,6 +411,49 @@ same 57 parameters. This conclusion is not an artefact of simulation: the
 fidelity kernel is precisely the quantity hardware would estimate, and finite
 sampling could only degrade it.
 
+### 5.8 Scarcity does not favour the fixed map
+
+Every result above was measured at full data, with roughly 1564 molecules per
+training fold. One regime remained in which a fixed map had a principled reason
+to win, and it is the opposite one.
+
+PSE's feature map has no parameters fitted to data. Role assignment is a
+chemical rule, the rotation angles are a lookup table, and the couplings are
+topological distances. Nothing in the encoding is estimated from the training
+set, so nothing in it can overfit that set. A fingerprint model, by contrast,
+must learn from labels alone which of its sparse bits carry permeability. The
+standard argument from this asymmetry predicts a **crossover**: the fixed map
+ahead when data is scarce, the learned model overtaking it as data accumulates.
+
+We test it directly. For each of the five fold seeds, one scaffold-grouped fold
+is held out as a fixed test set and never touched; training subsets are drawn
+from the remaining pool at each size, stratified by label, and **the same
+molecule indices are given to every arm**, so the arms differ only in their
+features. Three draws per (seed, size); each point is a mean over fifteen fits.
+
+| arm | 50 | 100 | 200 | 400 | 800 | 1200 | 1500 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MACCS 167 + RF | 0.8334 | 0.8612 | 0.8804 | 0.8961 | 0.9087 | 0.9170 | 0.9194 |
+| PSE 57 parameters + RF | 0.7871 | 0.8196 | 0.8437 | 0.8662 | 0.8914 | 0.8954 | 0.8991 |
+| ECFP 2048 + RF | 0.7988 | 0.8247 | 0.8320 | 0.8486 | 0.8668 | 0.8758 | 0.8791 |
+| 8 trivial counts + RF | 0.7694 | 0.8022 | 0.8208 | 0.8442 | 0.8592 | 0.8658 | 0.8667 |
+| PSE circuit, 78 moments + RF | 0.7355 | 0.7575 | 0.7986 | 0.8279 | 0.8536 | 0.8624 | 0.8656 |
+| PSE circuit, 78 moments + SVM | 0.7314 | 0.7489 | 0.7797 | 0.8011 | 0.8292 | 0.8400 | 0.8508 |
+
+There is no crossover at any size, and the ordering is stable: across the whole
+sweep exactly one pair exchanges places. The trend runs opposite to the
+prediction — the PSE gap to MACCS is largest where data is scarcest, −0.102 at
+50 training molecules against −0.069 at 1500. Expressed as data efficiency
+against MACCS at 50 molecules (AUC 0.8334), the published circuit requires
+approximately 935 molecules to match it, a factor of nineteen.
+
+Because low-dimensional dense features may be favoured at small *n* for reasons
+unrelated to quantum mechanics, the sweep includes eight hand-counted
+descriptors as a dimensionality control. It is the lowest-dimensional arm and it
+places fourth at 50 molecules, behind both fingerprints. Dimensionality confers
+no advantage on this task at any size, so the absence of a crossover for PSE is
+not explained by its feature count.
+
 ## 6. Reading of the results
 
 1. **The published 10+2 map is ill-posed.** It is not a function of the
@@ -430,10 +483,14 @@ sampling could only degrade it.
    the fidelity kernel, which compresses nothing, fails to reach the control.
    Work on this family of maps should therefore go into the state preparation
    and the chemistry it encodes, not into richer measurement.
+7. **The low-data regime closes rather than opens (§5.8).** The parameter-free
+   character of the map predicts an advantage when training data is scarce. No
+   crossover appears between 50 and 1500 training molecules, and the gap is
+   widest at the smallest size, so this avenue does not rescue the map either.
 
 We do not read this as a verdict on quantum feature maps generally. We read it
 as evidence that this benchmark, at this scale, cannot distinguish a structural
-encoding from a size-and-composition proxy, and that two controls would have
+encoding from a size-and-composition proxy, and that three controls would have
 caught it: the **invariance test** (§3), the **block ablation** (§5.1) and the
 **parameter control** (§5.6). We propose all three as minimal requirements for
 future work in this area.
@@ -511,6 +568,14 @@ each block of those parameters in isolation. Panel B: the paired bootstrap
 difference against the published quantum arm with its 95 % interval; an interval
 clearing zero on the right means the circuit loses to that representation.
 
+**Figure 17.** Learning curves on a fixed scaffold-disjoint test fold, 50 to
+1500 training molecules, five fold seeds by three draws per point, with every
+arm given identical training subsets. Panel A: AUC against training-set size on
+a logarithmic axis; the dotted line marks what the MACCS baseline already
+reaches with 50 molecules. Panel B: the same data as a difference against that
+baseline. No curve crosses zero at any size, and the PSE gaps are widest at the
+smallest training sets.
+
 Figures 1–6 (method schematic, connectivity diagnostic, main benchmark,
 gate-angle control, ROC, atom coverage) are described in the working log.
 
@@ -529,9 +594,10 @@ python -m analysis_features confusion-figures   # Figures 12-13
 python -m analysis_features role-importance     # Figure 14
 python -m analysis_features pse-control         # Figure 15
 python -m analysis_features pse-quantum         # Figure 16
+python -m analysis_features learning-curves     # Figure 17
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
 size_bands,qubit_ablation,pharmacophore_blocks,pharmacophore_occupancy,
-confusion,role_importance,pse_control,pse_quantum}.csv` and
-`fig7`–`fig16` as PNG and PDF.
+confusion,role_importance,pse_control,pse_quantum,learning_curves}.csv` and
+`fig7`–`fig17` as PNG and PDF.

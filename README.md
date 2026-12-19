@@ -27,8 +27,10 @@ gate parameters** the circuit is given, with no circuit at all, and it scores **
 circuit's 0.8453. The quantum evolution is lossy here — it subtracts information rather than adding
 it. Richer readouts do not rescue it: a ladder up to the **fidelity kernel**, which discards
 nothing, still fails to reach that number ([§4.6](#46-does-a-less-lossy-readout-close-the-gap)), so
-the deficit is in the map, not in the measurement. PSE is best described as a good *classical*
-pharmacophore descriptor. We report that plainly.
+the deficit is in the map, not in the measurement. Nor does scarce data rescue it: learning curves
+from 50 to 1500 training molecules show **no crossover at any size**, and the quantum gap is widest
+exactly where data is scarcest ([§4.7](#47-does-scarce-data-favour-the-fixed-quantum-map-no)). PSE
+is best described as a good *classical* pharmacophore descriptor. We report that plainly.
 
 | | AUC | balanced accuracy | permutation invariant |
 |---|---:|---:|:---:|
@@ -343,7 +345,67 @@ preparation whose similarity structure happens to suit this task less well than 
 infers directly from the same 57 numbers. Nothing here is specific to simulation — the fidelity
 kernel is exactly what hardware would estimate, and shot noise could only lower it further.
 
-### 4.7 Size dependence (Reviewer 2's request)
+### 4.7 Does scarce data favour the fixed quantum map? No.
+
+![Figure 17 — learning curves](results/paper/fig17_learning_curves.png)
+
+Every number above was measured at full data, with roughly 1564 molecules in each training fold —
+the regime where a random forest has ample room to learn which of 167 MACCS bits matter. One regime
+was left where a fixed map could still genuinely win, and it is the opposite one.
+
+PSE's feature map has **no parameters to fit**. The role assignment is chemistry, the angles are a
+lookup table, the couplings are topological distances. Nothing in the encoding is estimated from the
+training set, so nothing in the encoding can overfit it. A fingerprint model must learn from the
+labels alone which sparse bits carry permeability; a fixed chemical map arrives already knowing.
+If that argument holds, the prediction is a **crossover**: the fixed map ahead at small training
+sizes, the fingerprint overtaking it as data accumulates.
+
+For each of the five fold seeds one scaffold-grouped fold is held out as a **fixed test set** and
+never touched. Training subsets are drawn from the remaining pool at each size, stratified by label,
+and the **same molecule indices are handed to every arm** — the arms differ only in their features,
+never in which molecules they saw. Three draws per (seed, size), so every point is a mean over
+fifteen fits.
+
+AUC on the held-out fold, by number of training molecules:
+
+| arm | 50 | 100 | 200 | 400 | 800 | 1200 | 1500 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MACCS 167 + RF | **0.8334** | **0.8612** | **0.8804** | **0.8961** | **0.9087** | **0.9170** | **0.9194** |
+| PSE's 57 parameters, no circuit + RF | 0.7871 | 0.8196 | 0.8437 | 0.8662 | 0.8914 | 0.8954 | 0.8991 |
+| ECFP 2048 + RF | 0.7988 | 0.8247 | 0.8320 | 0.8486 | 0.8668 | 0.8758 | 0.8791 |
+| 8 trivial counts + RF | 0.7694 | 0.8022 | 0.8208 | 0.8442 | 0.8592 | 0.8658 | 0.8667 |
+| PSE circuit, 78 moments + RF | 0.7355 | 0.7575 | 0.7986 | 0.8279 | 0.8536 | 0.8624 | 0.8656 |
+| PSE circuit, 78 moments + SVM | 0.7314 | 0.7489 | 0.7797 | 0.8011 | 0.8292 | 0.8400 | 0.8508 |
+
+**There is no crossover.** MACCS leads at all seven sizes, and the ranking is stable throughout —
+across the whole sweep exactly one pair swaps places (the 57-parameter control overtakes ECFP
+between 100 and 200 molecules). The quantum arms are last at every size.
+
+The direction of the trend is the opposite of the prediction. The PSE gaps are **widest where data
+is scarcest**: the published circuit is −0.102 behind MACCS at 50 molecules and −0.069 behind at
+1500. Scarcity hurts the fixed map more than it hurts the model that has to learn.
+
+Read as data efficiency, with MACCS at 50 molecules (0.8334) as the target:
+
+| arm | molecules needed to reach it |
+|---|---:|
+| MACCS 167 + RF | 50 |
+| PSE's 57 parameters, no circuit + RF | ~149 (3×) |
+| ECFP 2048 + RF | ~212 (4×) |
+| 8 trivial counts + RF | ~290 (6×) |
+| PSE circuit, 78 moments + RF | ~464 (9×) |
+| PSE circuit, 78 moments + SVM | ~935 (19×) |
+
+**The honest control matters here.** Low-dimensional dense features could beat high-dimensional
+sparse ones at small *n* for reasons with nothing to do with quantum mechanics, so the sweep
+includes **eight trivial counts** — the lowest-dimensional arm in the study. It is fourth at 50
+molecules, behind MACCS's 167 bits and ECFP's 2048. Dimensionality is not an advantage on this task
+at any size, which is why PSE could not have won this way either.
+
+This closes the last open direction. The low-data regime was the remaining place where a fixed,
+parameter-free quantum map had a principled reason to come out ahead, and on BBBP it does not.
+
+### 4.8 Size dependence (Reviewer 2's request)
 
 ![Figure 9 — AUC by molecular size](results/paper/fig9_size_dependence.png)
 
@@ -372,14 +434,17 @@ whole story, but it is a large part of it.
    Running the circuit currently subtracts information rather than adding it. This is the control
    any quantum-advantage claim for this family of maps must clear first, and no readout we tried
    clears it — including the fidelity kernel, which compresses nothing (§4.6).
-3. **Everything is noiseless simulation.** Shot noise and hardware error act against the quantum
+3. **The low-data regime does not help either.** A fixed, parameter-free map should degrade more
+   slowly than a model that must learn its features. It does not: across 50 to 1500 training
+   molecules there is no crossover, and the PSE gap to MACCS is widest at the smallest size (§4.7).
+4. **Everything is noiseless simulation.** Shot noise and hardware error act against the quantum
    arms, never for them. No hardware numbers are claimed here.
-4. **The per-atom angle takes ten values.** See §2.2 — the role-selection chemistry is richer than
+5. **The per-atom angle takes ten values.** See §2.2 — the role-selection chemistry is richer than
    the number it is collapsed onto.
-5. **The labels have an irreducible ceiling.** BBBP mixes passive diffusion with active transport
+6. **The labels have an irreducible ceiling.** BBBP mixes passive diffusion with active transport
    (L-DOPA crosses via LAT1, not by partitioning) and retains a handful of contradictory
    tautomer pairs. See [`docs/WORKING_LOG.md`](docs/WORKING_LOG.md) §1.3 and §1.5.
-6. **Role assignment is greedy**, not a global optimum, and depends on a canonical tie-break.
+7. **Role assignment is greedy**, not a global optimum, and depends on a canonical tie-break.
    It is deterministic and permutation invariant, but it is not proven optimal.
 
 ---
@@ -454,12 +519,17 @@ python -m analysis_features pse-quantum
 ```
 
 ```bash
+# learning curves: 50 to 1500 training molecules  (Figure 17)
+python -m analysis_features learning-curves
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 227 tests
+# 246 tests
 pytest tests/ -q
 ```
 
@@ -488,6 +558,7 @@ written beside it as `.csv`.
 | `fig14_role_importance.png` | which chemical role the classifier leans on |
 | `fig15_pse_control.png` | the classical control on PSE's own 57 gate parameters |
 | `fig16_pse_quantum.png` | richer readouts: 300 Pauli moments and the fidelity kernel |
+| `fig17_learning_curves.png` | AUC against training-set size, and the gap that never closes |
 
 ---
 
@@ -507,17 +578,19 @@ analysis_features/        cleaning, encodings, experiments, figures
   role_importance.py      group permutation importance
   pse_control.py          the classical control on PSE's own gate parameters
   pse_quantum.py          Pauli-300 readout and the fidelity kernel on PSE
+  learning_curves.py      AUC against training-set size, every arm on shared draws
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
   pse_control_figure.py   Figure 15
   pse_quantum_figure.py   Figure 16
+  learning_curves_figure.py    Figure 17
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 docs/PAPER_DRAFT.md       the paper this repository supports
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    227 tests
+tests/                    246 tests
 ```
 
 ---
