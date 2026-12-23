@@ -1,0 +1,1154 @@
+% ===========================================================================
+%  What does a fixed-width quantum molecular feature map encode?
+%  Three controls, applied to blood-brain barrier permeability.
+%
+%  IEEE conference format (IEEEtran), two columns.
+%
+%  Build:            make            (in this directory)
+%  Self-contained:   make bundle     (produces submission.zip for Overleaf)
+%
+%  Every number in this file is produced by a command listed in Section XIV
+%  and is committed as a CSV under ../results/paper/. Do not edit a number
+%  here by hand -- re-run the command and copy the CSV value.
+% ===========================================================================
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% Figures live in the results tree so they can never go stale. A bundled copy
+% in figures/ (made by `make bundle`) takes precedence, which is what makes the
+% Overleaf upload self-contained.
+\graphicspath{{figures/}{../results/paper/}}
+
+% ---------------------------------------------------------------------------
+% PAGE BUDGET
+%
+%   \appendixtrue   -> 14 pages (10 body + references, 4 of supplementary figs)
+%   \appendixfalse  -> 10 pages (body + references)
+%
+% If the venue limit is tighter than 10, cut in this order. Each step is
+% independent, and none of them removes a number -- the tables carry every
+% result, and the figures only restate them.
+%
+%   1. (-0.6 pp) Shorten the abstract. It currently runs ~330 words; the first
+%      sentence of each Control paragraph carries the argument on its own.
+%   2. (-0.9 pp) Drop Fig. 1 (fig1_method). The circuit is fully specified in
+%      prose in Section II-B. This is the cheapest full-width figure to lose.
+%   3. (-0.8 pp) Drop Fig. 5 (fig17_learning_curves). Table IX is the result;
+%      the figure is the same data.
+%   4. (-0.5 pp) Fold Section VIII-D (per-role angles) into a single paragraph
+%      and move Table VI to the appendix. It is a closed objection, not a
+%      finding, so it is the only substantive section that can go.
+%
+% Do NOT cut, in any scenario: Fig. 2 (invariance), Fig. 3 (alignment) or
+% Fig. 4 (Control 3). Those three are the paper.
+% ---------------------------------------------------------------------------
+\newif\ifappendix
+\appendixtrue
+
+\newcommand{\auc}[2]{$#1 \pm #2$}
+\newcommand{\best}[1]{\textbf{#1}}
+
+\begin{document}
+
+\title{What Does a Fixed-Width Quantum Molecular\\Feature Map Encode?\\
+\large Three Controls, Applied to Blood--Brain Barrier Permeability}
+
+% ---------------------------------------------------------------------------
+% TODO BEFORE SUBMISSION: real author names, affiliations and emails.
+% QCE is not double-blind, so these appear in the submitted PDF.
+% ---------------------------------------------------------------------------
+\author{\IEEEauthorblockN{First Author\IEEEauthorrefmark{1},
+Second Author\IEEEauthorrefmark{1},
+Third Author\IEEEauthorrefmark{2}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Affiliation One, City, Country}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Affiliation Two, City, Country}}
+
+\maketitle
+
+\begin{abstract}
+Fixed-width quantum feature maps encode a molecule by giving individual qubits
+to a handful of its atoms. Reported performance for such maps is usually a
+single cross-validated score against a classical baseline, which cannot
+distinguish an encoding that represents molecular structure from one that
+proxies size and composition. We propose three controls that can, and apply
+them to a published twelve-qubit ``10+2'' map on blood--brain barrier
+permeability (BBBP; 1955 curated molecules, scaffold-grouped splits).
+\emph{Control~1 --- is the representation a function of the molecule?} The map
+assigns qubits in SMILES-parse order, so renumbering a molecule's atoms, which
+no chemist would call a change, alters its feature vector; 31.3\,\% of held-out
+predictions flip. \emph{Control~2 --- does the structure-preserving part carry
+the signal?} The two aggregate ``summary'' qubits alone score 0.8368 AUC
+against 0.8348 for the full twelve-qubit map, and accuracy falls to chance on
+the molecules the map encodes exactly. We diagnose misalignment: feature $k$ is
+the moment on qubit $k$, which holds a different kind of atom in every
+molecule. The diagnosis predicts a repair, and the repair works: Pharmacophore
+Slot Embedding (PSE) fixes each qubit to a named chemical role, is exactly
+invariant, and raises the structural block from 0.7444 to 0.8281.
+\emph{Control~3 --- does the circuit beat its own input?} PSE is parameterised
+by 57 explicit numbers; a classical model given those same numbers scores
+0.8949 against the circuit's 0.8453, a paired difference of $+0.054$
+$[+0.038, +0.070]$. We close the two escape routes: a ladder of readouts up to
+the fidelity kernel never reaches the control, locating the deficit in state
+preparation rather than measurement; and learning curves from 50 to 1500
+molecules show no crossover, with the gap widest where data is scarcest. We do
+not read this as a verdict on quantum feature maps generally. We read it as
+evidence that a benchmark of this kind cannot, on its own, distinguish a
+structural encoding from a composition proxy, and that three cheap controls
+would have caught it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+quantum machine learning, quantum feature maps, molecular property prediction,
+blood--brain barrier, permutation invariance, classical baselines, negative
+results
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+% ===========================================================================
+
+A quantum feature map for chemistry faces an immediate accounting problem.
+Hardware and simulation budgets fix the qubit count, drug-like molecules have
+tens of heavy atoms, and so a map that assigns one qubit per atom must choose
+which atoms get one. A common and economical answer is a fixed-width design: a
+\emph{backbone} of $k$ qubits carrying $k$ selected atoms individually, plus a
+small number of \emph{summary} qubits carrying aggregate rotations over
+everything left over. The map studied here is of this kind: ten backbone qubits
+and two summary qubits, which we call the 10+2 map~\cite{tenplustwo}.
+
+Such a map is usually validated by one number --- a cross-validated score
+against a classical baseline. That number is necessary but it is very far from
+sufficient, because two completely different objects produce an identical
+score. One is an encoding that genuinely represents molecular structure. The
+other is an encoding whose aggregate channels proxy molecular size and
+composition, with the atom-level machinery inert. On a task where size and
+composition are predictive --- and permeability is such a task --- both read as
+``competitive with a random forest.''
+
+This paper proposes three controls that separate the two, and reports what they
+return on BBBP.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+\item \textbf{A diagnostic protocol.} Three controls --- invariance under atom
+renumbering, a block ablation separating structural from aggregate features,
+and the circuit against a classical model given its own gate parameters. Each
+is cheap, and each is one a published result in this area can fail. The
+published 10+2 map fails the first two; our own repaired map passes those two
+and fails the third (Sections~\ref{sec:control1}, \ref{sec:control2},
+\ref{sec:control3}).
+\item \textbf{A diagnosis, confirmed by construction.} The backbone qubits are
+inert because they are \emph{misaligned}, not because atom-level chemistry is
+uninformative. We confirm this by repairing the alignment and watching the
+structural block come alive (Section~\ref{sec:pse}). A diagnosis that predicts
+a successful repair is stronger than one that only explains a failure.
+\item \textbf{A negative result, stated completely.} On BBBP at this scale
+there is no quantum advantage for this family of maps, and we close the two
+natural escape routes rather than leaving them open
+(Section~\ref{sec:escapes}).
+\end{enumerate}
+
+Two secondary contributions follow. \textbf{Connected Backbone Embedding (CBE)}
+is an invariant atom-selection rule that also explains why
+chemically-motivated selectors underperform (Section~\ref{sec:connectivity}).
+\textbf{Pharmacophore Slot Embedding (PSE)} stands on its own as a competitive
+\emph{classical} descriptor: 57 interpretable numbers within 0.017 AUC of a
+167-bit MACCS key.
+
+\subsection{Related work}
+
+Quantum kernel and feature-map methods for classification were introduced
+in~\cite{havlicek,schuldkilloran} and have been applied widely to molecular
+property prediction. Two strands of the literature motivate our controls
+directly. Huang \emph{et al.}~\cite{powerofdata} show that a classical learner
+with access to the same data can often match a quantum model, which is the
+general form of our Control~3; and Schuld and
+Killoran~\cite{rightgoal} argue that advantage-chasing benchmarks are the wrong
+instrument for this field, which is the general form of our argument that a
+single cross-validated score under-determines what a map encodes. Exponential
+concentration is the standard failure mode reported for fidelity
+kernels~\cite{concentration}; we check for it explicitly in
+Section~\ref{sec:readout} and rule it out, so our negative result is not an
+instance of it. What is new here is not the suspicion but the instrumentation:
+three specific, cheap tests, and a worked case in which a map fails them for
+reasons we locate and partially repair.
+
+% ===========================================================================
+\section{Dataset, Encoding and Protocol}
+% ===========================================================================
+
+\subsection{Dataset}
+
+The full MoleculeNet BBBP table~\cite{moleculenet} (2050 rows) was curated with
+RDKit~\cite{rdkit}: 11 structures fail sanitisation, 105 are multi-fragment and
+are reduced to the largest carbon-containing parent, 22 rows across 11
+structures carry contradictory labels and are excluded, and 62 are duplicates.
+\textbf{1955 unique structures} remain, 1494 permeable and 461 not. Curation,
+a chemical audit and 35 automated checks accompany the code release.
+
+Two properties of the curated set matter throughout. The median molecule has 23
+heavy atoms, so a ten-atom backbone resolves a median of 43\,\% of each
+molecule individually. And in the raw table the deposited row index alone
+separates the classes; curation removes that, but any arm that reads the
+deposited SMILES string inherits part of it --- which is why the
+deposited-order arm (AUC 0.8893) is reported throughout as a leak and never as
+a result.
+
+\subsection{The encoding under study}
+
+Twelve qubits. Ten carry one heavy atom each via $R_y(\alpha \chi^2)$ with
+$\alpha = 0.1$ and $\chi$ the Pauling electronegativity~\cite{pauling}; two
+carry aggregate rotations over all remaining atoms. Each bond contributes
+$R_{xx}(b/2)$ for bond order $b$, \emph{emitted only when both of its atoms
+occupy backbone qubits}. Readout is 78 Pauli moments --- twelve
+$\langle Z_i \rangle$ and sixty-six $\langle Z_i Z_j \rangle$ --- classified by
+an RBF-SVM. The published implementation assigns atoms to qubits in RDKit
+SMILES-parse order. Figure~\ref{fig:method} shows the circuit.
+
+\subsection{Protocol, identical for every arm}
+\label{sec:protocol}
+
+1955 molecules in 1016 Bemis--Murcko scaffolds~\cite{murcko}; stratified group
+5-fold cross-validation so that no scaffold spans the train/test boundary,
+repeated over five fold seeds (42, 7, 13, 2024, 99). SVM with fixed $C = 10$
+and a standard scaler fitted inside each training fold; random forests use 500
+trees~\cite{sklearn}. Nothing is tuned on a test fold. Reported uncertainty is
+the standard deviation across fold seeds. Paired significance uses a
+molecule-level bootstrap with 2000 resamples on a shared fold seed, so compared
+arms are scored on the same held-out molecules. The majority class is 76.4\,\%
+permeable, so accuracy alone is uninformative and we report AUC throughout,
+with confusion matrices at two operating points in
+Section~\ref{sec:operating}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_method.pdf}
+  \caption{\textbf{The 10+2 feature map.} Ten backbone qubits each carry one
+  selected heavy atom through a single-qubit rotation; two summary qubits carry
+  aggregate rotations over every atom that did not get a qubit. An entangling
+  $R_{xx}$ gate is emitted for a bond \emph{only when both of its atoms occupy
+  backbone qubits} --- the mechanism analysed in
+  Section~\ref{sec:connectivity}. Readout is 78 Pauli $Z$ moments.}
+  \label{fig:method}
+\end{figure*}
+
+% ===========================================================================
+\section{The Classical Landscape}
+\label{sec:landscape}
+% ===========================================================================
+
+Establishing the classical landscape first makes every later number readable,
+and it answers a reviewer objection that the original comparison used only a
+truncated fingerprint.
+
+\begin{table}[t]
+\caption{Classical baselines and the quantum arms, out-of-fold AUC under the
+protocol of Section~\ref{sec:protocol}. The gate-angle rows are the first,
+approximate form of Control~3.}
+\label{tab:landscape}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llc}
+\toprule
+representation & model & AUC \\
+\midrule
+MACCS, 167 bits~\cite{maccs}            & RF  & \best{\auc{0.9122}{0.0010}} \\
+10+2 gate angles, no circuit (CBE)      & RF  & \best{\auc{0.8826}{0.0038}} \\
+ECFP, 2048 bits, radius 3~\cite{ecfp}   & RF  & \auc{0.8824}{0.0053} \\
+RDKit descriptors (12)                  & RF  & \auc{0.8712}{0.0025} \\
+10+2 gate angles, no circuit (CBE)      & SVM & \auc{0.8509}{0.0070} \\
+8 hand-countable counts                 & RF  & \best{\auc{0.8495}{0.0031}} \\
+quantum 10+2, CBE order                 & SVM & \auc{0.8348}{0.0049} \\
+8 hand-countable counts                 & SVM & \auc{0.8243}{0.0037} \\
+quantum 10+2, canonical order           & SVM & \auc{0.8009}{0.0093} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:landscape} reports the landscape. The \textbf{gate-angle} rows
+hand the 78 raw angles the circuit is about to load to a classical model with
+the circuit deleted; a random forest on them reaches 0.8826 against 0.8348 for
+running the circuit. Section~\ref{sec:control3} makes this control exact, using
+an encoding whose parameter set is closed and countable.
+
+The \textbf{eight counts} are heavy atoms, bonds, heteroatoms, rings, aromatic
+atoms, $\sum \chi$, mean $\chi$ and formal charge --- quantities a student
+computes by hand. They beat the twelve-qubit map. A standard 167-bit
+substructure key beats it by 0.077, and so does the circuit's own input.
+
+% ===========================================================================
+\section{Control 1: Is the Representation a Function of the Molecule?}
+\label{sec:control1}
+% ===========================================================================
+
+A molecule is a graph; the numbering of its atoms is a property of the file,
+not of the compound. A representation that changes under renumbering is
+ill-posed, and no amount of cross-validation will reveal it, because the
+benchmark presents each molecule in one fixed numbering.
+
+\textbf{The test.} Renumber each molecule's atoms at random, re-write the
+SMILES, re-encode, and compare both the features and the predictions. We use
+300 molecules with 12 random renumberings each.
+
+\begin{table}[t]
+\caption{Control 1. Stability of the 78-moment readout and of the predicted
+class under random atom renumbering; 300 molecules, 12 renumberings each.
+Deviation is the mean absolute departure of moments that lie in $[-1,1]$.}
+\label{tab:invariance}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+atom-to-qubit rule & identical & mean deviation & class flips \\
+\midrule
+deposited parse order     & \best{0\,\%}  & 0.0874                & \best{31.3\,\%} \\
+canonical ordering        & 100\,\%       & $2.4\times10^{-17}$   & 0\,\% \\
+CBE (Section~\ref{sec:connectivity}) & 100\,\% & $2.0\times10^{-17}$ & 0\,\% \\
+CBE, scaffold-seeded      & 100\,\%       & $1.8\times10^{-17}$   & 0\,\% \\
+PSE (Section~\ref{sec:pse}) & 100\,\%     & $2.3\times10^{-17}$   & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:invariance} and Figure~\ref{fig:invariance} give the result.
+Nearly one prediction in three is an artifact of how the structure was typed.
+This is not a small-$\varepsilon$ effect and it is not noise: it is the same
+compound receiving a different answer. Any score obtained under parse order is
+partly a score for the file format. The non-zero entries for the invariant
+rules are floating-point noise, not a representational difference.
+
+\textbf{The fix costs nothing.} Both invariant rules are deterministic
+functions of the graph with canonical-rank tie-breaking. Every arm reported
+after this section uses an invariant rule. This is the cheapest of the three
+controls and the one we would most expect published work in this area to fail.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig7_invariance.pdf}
+  \caption{\textbf{Control 1: the published encoding is not a function of the
+  molecule.} (A) Propranolol written with eight random atom numberings. The
+  canonical and CBE curves are eight identical lines; the deposited-order
+  curves are eight different molecules as far as the model is concerned.
+  (B) Fraction of held-out molecules whose predicted class changes under
+  renumbering, by atom-selection rule.}
+  \label{fig:invariance}
+\end{figure*}
+
+% ===========================================================================
+\section{Connectivity and the Entangling Layer}
+\label{sec:connectivity}
+% ===========================================================================
+
+One mechanism has to be understood before asking what the map encodes, because
+it silently governs any comparison between atom-selection rules.
+
+\textbf{The mechanism.} An $R_{xx}$ gate is emitted only when \emph{both}
+bonded atoms sit on backbone qubits. A selector that ranks atoms independently
+by chemical importance picks roughly five disconnected fragments, and the
+entangling layer degenerates to almost nothing (Table~\ref{tab:connectivity}).
+The canonical baseline is connected only because a SMILES traversal \emph{is} a
+walk --- a property of the notation, not a chemical insight. Prior work that
+selected atoms by chemical coverage~\cite{coverageselector} was therefore
+handicapped by a mechanism unrelated to its chemistry.
+
+\begin{table}[t]
+\caption{Backbone connectivity by atom-selection rule, and the AUC that
+follows. A disconnected backbone starves the entangling layer.}
+\label{tab:connectivity}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+atom ordering & one fragment & internal bonds & AUC \\
+\midrule
+canonical traversal       & 100.0\,\% & 9.14 & 0.8009 \\
+chemical coverage         & 34.4\,\%  & 7.77 & 0.7695 \\
+importance ranking        & 8.3\,\%   & 5.26 & 0.8013 \\
+random permutation        & 5.3\,\%   & 4.37 & 0.7448 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{CBE.} Given a per-atom score $s(a)$: seed at the highest-scoring heavy
+atom; repeatedly add the highest-scoring atom \emph{bonded to the current set};
+stop at ten. The backbone is connected by construction, the qubit order is the
+discovery order, and ties break on canonical index, so CBE is deterministic and
+invariant (Table~\ref{tab:invariance}). Scores are fixed RDKit descriptors ---
+per-atom TPSA~\cite{tpsa}, Crippen logP and MR~\cite{crippen}, donor and
+acceptor roles, Gasteiger charge~\cite{gasteiger}, heteroatom and aromatic
+flags --- and nothing is fitted to labels.
+
+\textbf{Result.} CBE raises AUC from 0.8009 to $0.8348 \pm 0.0049$, winning in
+all five fold seeds with roughly half the seed-to-seed spread. The paired
+bootstrap gives $\Delta = +0.0243$, 95\,\% CI $[-0.0030, +0.0507]$,
+$p = 0.074$ --- consistent but not formally significant, and reported as such.
+
+\textbf{Both ingredients are necessary.} A connected walk with no atom
+chemistry is significantly \emph{worse} than the baseline (0.7825,
+$\Delta = -0.0302$, $p = 0.046$); chemistry without connectivity matches it
+exactly (0.8013, $p = 0.150$). Only the combination improves it. A quotient map
+that contracts the molecular graph to ten connected groups, never splitting a
+fused ring system, lets 100\,\% of heavy atoms reach a qubit; it beats the
+baseline (0.8239) but does not reach a well-chosen connected backbone, trading
+truncation loss for contrast loss.
+
+CBE is a real improvement to the representation. The next section shows it is
+not a quantum result.
+
+% ===========================================================================
+\section{Control 2: Does the Structure-Preserving Part Carry the Signal?}
+\label{sec:control2}
+% ===========================================================================
+
+\subsection{The block ablation}
+\label{sec:ablation}
+
+The 78-dimensional readout splits cleanly and without overlap: 55 features
+involve only the ten backbone qubits (10 singles and 45 pairs), and 23 involve
+at least one summary qubit (2 singles and 21 pairs). We train a classifier on
+each block alone, under the same protocol. Table~\ref{tab:blocks} reports the
+result for all three encodings, including the repair of
+Section~\ref{sec:pse}.
+
+\begin{table}[t]
+\caption{Control 2. AUC for each feature block alone. Under CBE two aggregate
+qubits reproduce the entire twelve-qubit map; only PSE's backbone block
+exceeds its own summary qubits.}
+\label{tab:blocks}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & backbone & summary & full map & backbone \\
+encoding & (55) & (23) & (78) & gain \\
+\midrule
+canonical & 0.7444 & 0.7845          & 0.8009          & $+0.0164$ \\
+CBE       & 0.8051 & \best{0.8368}   & 0.8348          & \best{$-0.0020$} \\
+PSE       & \best{0.8281} & 0.8211   & \best{0.8453}   & \best{$+0.0242$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under CBE, \textbf{two aggregate qubits alone ($0.8368 \pm 0.0019$) match the
+full twelve-qubit map ($0.8348 \pm 0.0049$)}, and in fact edge past it. The ten
+qubits that encode atom identity and bond topology --- the entire
+structure-preserving claim --- add nothing on top of them. The summary qubits
+were introduced as dimensionality management; they are in fact the model.
+
+Note what this does to Section~\ref{sec:connectivity}. CBE improves the full
+map, but the improvement is collected by the aggregate block
+($0.7845 \rightarrow 0.8368$), not by the backbone block in any way that
+survives combination. A better atom-selection rule produces a better aggregate,
+which is a representation result, not a quantum one.
+
+\subsection{Corroboration: the map is weakest where it is most faithful}
+
+A size-stratified evaluation is a natural reviewer request, and the expectation
+is degradation on large molecules where atoms are lumped into the summary
+qubits. The result is the opposite (Table~\ref{tab:sizebands}), and it is the
+independent corroboration of Section~\ref{sec:ablation}.
+
+\begin{table}[t]
+\caption{AUC by heavy-atom count. The quantum arms rise monotonically with
+molecular size and reach chance on the molecules the encoding represents
+\emph{exactly}, with nothing discarded.}
+\label{tab:sizebands}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+heavy atoms & $n$ (neg.) & canonical & CBE & MACCS+RF \\
+\midrule
+$\leq 10$ (no truncation) & 104 (7)   & 0.441 & 0.268 & 0.780 \\
+11--12                    & 62 (14)   & 0.526 & 0.699 & 0.823 \\
+13--20                    & 550 (77)  & 0.692 & 0.720 & 0.835 \\
+21--30                    & 883 (194) & 0.807 & 0.852 & 0.917 \\
+$> 30$                    & 356 (169) & 0.857 & 0.875 & 0.935 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Performance rises monotonically with molecular size and reaches chance on
+molecules with ten or fewer heavy atoms --- precisely the case the encoding
+represents perfectly, one atom per qubit, nothing discarded. A classical
+reference holds 0.780 on those same molecules, so the task is learnable there;
+the failure is specific to this map.
+
+The first band has only seven negatives and must not be read as a point
+estimate. The \emph{trend across all five bands} is the finding, and it says
+the same thing as Section~\ref{sec:ablation} from a different direction: the
+more atoms are crushed into the two summary qubits, the better the map does,
+because those qubits are where the signal is.
+
+\subsection{The diagnosis: alignment}
+\label{sec:alignment}
+
+Why are the backbone qubits inert? Not because atom-level chemistry is
+uninformative --- Section~\ref{sec:landscape} shows that eight hand-counted
+descriptors reach 0.8495.
+
+Feature $k$ of the readout is the moment on qubit $k$, and qubit $k$ holds
+``the $k$-th atom'' under whatever ordering was chosen. The third atom of
+aspirin and the third atom of morphine have nothing in common, so feature 3 is
+\textbf{not a comparable quantity across molecules}: the classifier is handed a
+column that means something different in every row. The two summary qubits
+escape this entirely, because an aggregate does not depend on any ordering ---
+which is exactly why they carry the signal.
+
+This diagnosis makes a prediction: align the qubits to something chemically
+stable and the backbone block should come alive. We test it next.
+
+% ===========================================================================
+\section{The Repair: Pharmacophore Slot Embedding}
+\label{sec:pse}
+% ===========================================================================
+
+\subsection{Design}
+
+Each of the ten backbone qubits becomes a named chemical \textbf{role} drawn
+from passive-permeation chemistry, and always holds the atom playing that role:
+$q_0$ basic amine nitrogen, $q_1$ strongest H-bond donor, $q_2$ strongest
+H-bond acceptor, $q_3$ most lipophilic atom, $q_4$ most polar atom, $q_5$
+largest aromatic system, $q_6$ second aromatic system, $q_7$ halogen, $q_8$
+carbonyl or sulfonyl centre, $q_9$ topological centre.
+
+Roles claim their atom in a \emph{priority order distinct from the qubit
+order} --- rare, specific roles first --- so a generic slot cannot swallow a
+halogen that the halogen qubit should hold. Every rule is a function of the
+graph with canonical-rank tie-breaking, so PSE is exactly
+permutation-invariant; see the last row of Table~\ref{tab:invariance},
+measured under the same protocol as every other rule there.
+
+An absent role leaves its qubit in $\lvert 0 \rangle$, which is a chemical
+statement rather than a missing value. Molecules fill 7.43 of 10 roles on
+average; occupancy ranges from 100\,\% (most lipophilic atom) to 32.1\,\%
+(halogen). Entanglement follows pharmacophore geometry:
+$\varphi_{ij} = 1/(1 + d_{ij})$ for the graph distance between two role atoms,
+so two bonded roles receive exactly the single-bond angle of the original map
+and the coupling decays with separation.
+
+\subsection{Result: the backbone block comes alive}
+
+Table~\ref{tab:blocks} and Figure~\ref{fig:alignment} give the result. The ten
+backbone qubits go from 0.7444 to \textbf{0.8281} on their own, and for the
+first time the full map clearly exceeds its own summary qubits. PSE is the
+strongest quantum arm we measure, at 0.8453.
+
+\textbf{The diagnosis of Section~\ref{sec:alignment} is therefore confirmed by
+construction.} The backbone qubits were not inert because per-atom chemistry is
+uninformative; they were inert because the columns were not comparable across
+molecules. Making them comparable repairs the block, with no change to the
+circuit, the readout, the estimator or the protocol.
+
+\textbf{What this does not show.} PSE remains below every strong classical
+baseline in Table~\ref{tab:landscape} --- MACCS 0.9122, ECFP 0.8824, the
+gate-angle control 0.8826 --- and below eight hand-countable counts with a
+random forest (0.8495). PSE repairs the mechanism; it does not reverse the
+conclusion.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig11_alignment.pdf}
+  \caption{\textbf{The alignment problem and the chemical fix.} (A) Under
+  positional encoding, qubit 3 holds a different kind of atom in every
+  molecule, so feature 3 is not a comparable column. (B) Under PSE it always
+  holds the same chemical role. (C) The block ablation for all three
+  encodings; only PSE's backbone block exceeds its own summary qubits.}
+  \label{fig:alignment}
+\end{figure}
+
+\subsection{What the models call, and what the roles are worth}
+\label{sec:operating}
+
+AUC is a ranking score and says nothing about the calls a deployed model would
+make. At the balanced threshold (Youden's $J$~\cite{youden} on the out-of-fold
+scores, averaged over the five fold seeds), MACCS+RF reaches sensitivity 0.834
+and specificity 0.834 (MCC~\cite{mcc} 0.607); ECFP+RF 0.901 and 0.749 (MCC
+0.635); PSE 0.848 and 0.726 (MCC 0.539); the 10+2 map under CBE 0.892 and 0.671
+(MCC 0.558); under canonical order 0.821 and 0.666 (MCC 0.455). A constant
+``permeable'' answer scores 0.764 accuracy at specificity 0. The ordering by
+MCC matches the ordering by AUC with one exception: ECFP overtakes MACCS once
+the threshold is tuned.
+
+Group permutation importance on the PSE readout --- shuffling one qubit's
+features inside the held-out fold only --- attributes the score to named
+chemistry: topological centre $q_9$ costs 0.127 AUC, H-bond donor $q_1$ 0.122,
+summary $q_{10}$ 0.109, acyl centre $q_8$ 0.082, most lipophilic $q_3$ 0.076,
+H-bond acceptor $q_2$ 0.050, summary $q_{11}$ 0.048, halogen $q_7$ 0.045,
+aromatic 1 $q_5$ 0.044, most polar $q_4$ 0.044, basic amine $q_0$ 0.039, and
+aromatic 2 $q_6$ 0.025. \emph{Every role contributes}, which is the direct
+counterpart of Section~\ref{sec:ablation}: under the positional encodings the
+backbone qubits were inert, and under PSE they are not. The ranking is
+chemically unsurprising for passive permeation --- donors and the acyl centre
+as penalties, lipophilicity as a reward, the topological centre as a
+shape-and-size channel.
+
+\subsection{Carrying each role's chemistry into its angle}
+\label{sec:roleangles}
+
+One limitation sits underneath all of the above. PSE changes \emph{which} atom
+occupies a qubit, not the number written there: the single-qubit angle remains
+$\theta = 0.1\chi^2$, exactly as published. Across the 1955 molecules that
+angle takes only \textbf{ten distinct values}, and 93\,\% of occupied slots
+carry C, N or O --- three values. The richer per-atom chemistry used to
+\emph{select} the role is discarded once the slot is assigned. Because this is
+the most visible objection left in the method, we close it.
+
+Each role's rotation now encodes the property that \emph{defines} that role:
+Gasteiger partial charge for the basic amine and the acyl centre, per-atom TPSA
+for the donor, acceptor and polar slots, Crippen logP contribution for the
+lipophilic slot, fused-system size for the two aromatic slots, Pauling
+electronegativity for the halogen (unchanged, because it already was that
+role's defining property), and eccentricity divided by graph diameter for the
+topological centre. Every clamp range is a fixed constant taken from the
+parameter tables~\cite{tpsa,crippen} and from standard chemistry, \emph{not a
+min--max over BBBP}: a dataset normalisation would have made the encoding
+depend on data and would have invalidated the parameter-free premise of
+Section~\ref{sec:scarcity}. Angles occupy $[0.35, 1.55]$, mirroring the span
+the Pauling rule actually takes, with the floor well clear of zero so that a
+present role is never confusable with an absent one. The assignment, the 45
+couplings, the two tails, the readout, the folds, the seeds and the estimators
+are untouched, so any difference is attributable to the rotation rule alone.
+
+Two choices are worth recording. Ertl's per-atom TPSA places its contribution
+on the \emph{oxygen}, so a carbonyl \emph{carbon} scores 0.0 and that channel
+would have been constant; the acyl centre therefore carries partial charge. And
+$q_9$ uses \emph{relative} eccentricity, because the raw value grows with the
+molecule and would have handed the map an explicit size channel --- precisely
+the proxy this study accuses it of exploiting.
+
+\textbf{The stated limitation is removed.} Distinct rotation angles across the
+1955 molecules rise from \textbf{10 to 2081}. The gain is not uniform, which is
+itself informative: the two partial-charge channels become effectively
+continuous ($1 \rightarrow 1001$ for the basic amine, $2 \rightarrow 985$ for
+the acyl centre), while the TPSA channels barely move ($3 \rightarrow 7$,
+$3 \rightarrow 5$) because Ertl's table is itself discrete, and the halogen
+channel is unchanged by design.
+
+\textbf{The verdict is not} (Table~\ref{tab:roleangles}). Three things happen.
+The \emph{backbone block improves}, $0.8281 \rightarrow 0.8339$; it is the arm
+the angle lives in and the only one that gains, and against the published full
+map it moves from $-0.0144$ ($p = 0.050$) to $-0.0025$ ($p = 0.771$), so the
+ten role qubits alone become statistically indistinguishable from the whole
+published twelve-qubit encoding. The \emph{full circuit does not improve}:
+$-0.0003$ $[-0.0132, +0.0117]$, $p = 0.966$, and with a random forest it is
+actively worse, the near-continuous charge channels adding variance the
+$Z$-basis readout cannot use. And the \emph{classical control improves as
+well}, $0.8949 \rightarrow 0.8982$.
+
+\begin{table}[t]
+\caption{A richer rotation angle. Only the angle rule changes between columns;
+assignment, couplings, readout, folds, seeds and estimators are identical.}
+\label{tab:roleangles}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+arm & Pauling angles & per-role angles \\
+\midrule
+circuit, 78 moments + SVM   & \auc{0.8453}{0.0041} & \auc{0.8423}{0.0081} \\
+circuit, 78 moments + RF    & \auc{0.8802}{0.0042} & \auc{0.8695}{0.0034} \\
+backbone block (55) + SVM   & \auc{0.8281}{0.0042} & \best{\auc{0.8339}{0.0052}} \\
+57 parameters + RF          & \auc{0.8949}{0.0037} & \best{\auc{0.8982}{0.0028}} \\
+\midrule
+\multicolumn{3}{l}{\emph{the decisive quantity: control $-$ circuit}} \\
+paired difference           & $+0.0531$             & $+0.0583$ \\
+95\,\% CI                   & $[.0366, .0694]$      & $[.0429, .0748]$ \\
+$p$                         & $0.000$               & $0.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+That last point is the structural reason this experiment could not have gone
+otherwise, and we state it as a prediction made \emph{before} the measurement:
+the 57 gate parameters are the circuit's entire input, so a richer angle
+enriches the control by the same amount it enriches the circuit. The gap does
+not close; it widens slightly. We report this as a closed objection rather than
+a finding --- the method is now free of the criticism that it discards the
+chemistry it selects on, and no conclusion in this paper changes.
+
+% ===========================================================================
+\section{Control 3: Does the Circuit Beat Its Own Input?}
+\label{sec:control3}
+% ===========================================================================
+
+This is the control we consider decisive, and PSE is what makes it exact.
+
+PSE produces, per molecule, \textbf{57 explicit numbers} --- 10 role rotation
+angles (0.0 where the role is absent, which is the identity rotation the
+circuit itself applies), 45 coupling angles $1/(1+d)$ over every pair of filled
+roles, and 2 aggregate tail angles --- and the circuit sees nothing else. It
+loads them as gate parameters, evolves a twelve-qubit state and returns 78
+Pauli moments. The control hands the same 57 numbers to a classical model
+directly. Protocol, folds, seeds and estimators are unchanged; \emph{only the
+circuit is removed}, so any difference is attributable to the evolution alone.
+
+\begin{table}[t]
+\caption{Control 3. The circuit against a classical model given the circuit's
+own gate parameters. Paired bootstrap, 2000 molecule-level resamples, one
+shared fold seed.}
+\label{tab:control3}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+given to the classifier & dim. & AUC & $\Delta$ vs.\ quantum \\
+\midrule
+circuit, 78 moments (SVM) & 78 & \auc{0.8453}{0.0041} & reference \\
+circuit, 78 moments (RF)  & 78 & \auc{0.8802}{0.0042} & $+0.035$ \\
+\textbf{57 gate param. (RF)} & 57 & \best{\auc{0.8949}{0.0037}} & \best{$+0.054$} \\
+57 gate parameters (SVM)  & 57 & \auc{0.8368}{0.0051} & $-0.009$ n.s. \\
+10 angles + 2 tails (RF)  & 12 & \auc{0.8823}{0.0055} & $+0.037$ \\
+45 role--role dist.\ (RF) & 45 & \auc{0.8775}{0.0028} & $+0.034$ \\
+10 role angles (RF)       & 10 & \auc{0.7979}{0.0045} & $-0.050$ \\
+10 occupancy bits (RF)    & 10 & \auc{0.7592}{0.0035} & $-0.086$ \\
+2 aggregate tails (RF)    &  2 & \auc{0.7492}{0.0043} & $-0.093$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The circuit is lossy} (Table~\ref{tab:control3},
+Figure~\ref{fig:control3}). Its 78 outputs score below its own 57 inputs by
+$+0.054$ $[+0.038, +0.070]$. Twelve numbers with the entire pharmacophore
+geometry deleted already reach 0.8823. $Z$-basis moments of this state cannot
+recover the 45 coupling angles that parameterised it.
+
+\textbf{Two floors rule out the deflationary readings.} The signal is not
+merely which functional groups are present (occupancy alone, 0.7592) and not
+merely molecular size (the aggregate tails alone, 0.7492); the circuit beats
+both decisively. Role chemistry (0.7979) and role geometry (0.8775) carry
+separable information and combine to 0.8949.
+
+We state the result as follows. \textbf{PSE is a competitive classical
+pharmacophore descriptor} --- 57 interpretable numbers within 0.017 of a
+167-bit MACCS key --- and the quantum evolution placed on top of it subtracts
+rather than adds. Until a quantum arm beats a classical model fed its own
+circuit parameters, nothing in its score is attributable to the evolution. We
+propose this as the third minimal control.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig15_pse_control.pdf}
+  \caption{\textbf{Control 3: the classical control on the circuit's own
+  input.} (A) Out-of-fold AUC for the circuit, for the 57 gate parameters
+  handed over directly, and for each block of those parameters in isolation.
+  (B) The paired bootstrap difference against the published quantum arm with
+  its 95\,\% interval; an interval clearing zero on the right means the circuit
+  loses to that representation.}
+  \label{fig:control3}
+\end{figure*}
+
+% ===========================================================================
+\section{Two Escape Routes, Closed}
+\label{sec:escapes}
+% ===========================================================================
+
+A negative result is only as good as the alternatives it rules out. Two
+hypotheses would rescue the map; we tested both and both fail.
+
+\subsection{Compression is not the cause}
+\label{sec:readout}
+
+$Z$-basis moments are blind to the phases the $R_{xx}$ layer creates, so the
+circuit may lose only because 78 numbers cannot carry a 4096-amplitude state.
+We built a ladder of readouts over the same PSE states, ending with one that
+compresses nothing: the fidelity kernel
+$K_{ij} = \lvert \langle \psi_i \vert \psi_j \rangle \rvert^2$ over all 4096
+amplitudes, with a precomputed-kernel SVC.
+
+\begin{table}[t]
+\caption{A ladder of readouts over identical PSE states, against the classical
+control of Section~\ref{sec:control3}. No readout reaches the control, so the
+deficit is in state preparation, not measurement.}
+\label{tab:readout}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcc}
+\toprule
+readout & model & AUC & $\Delta$ vs.\ control \\
+\midrule
+78 $\langle Z\rangle,\langle ZZ\rangle$ & SVM & \auc{0.8453}{0.0041} & $-0.053$ \\
+300 Pauli moments        & SVM & \auc{0.8310}{0.0039} & $-0.070$ \\
+\textbf{300 Pauli moments} & \textbf{RF} & \best{\auc{0.8853}{0.0039}} & \best{$-0.012$} \\
+4096 basis probabilities & SVM & \auc{0.7927}{0.0081} & $-0.113$ \\
+fidelity kernel          & SVC & \auc{0.8397}{0.0055} & $-0.050$ \\
+fidelity kernel, centred & SVC & \auc{0.8397}{0.0055} & $-0.051$ \\
+57 gate parameters, no circuit & RF & \auc{0.8949}{0.0037} & reference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The hypothesis is refuted} (Table~\ref{tab:readout}). No readout
+reaches the control. The best, 300 Pauli moments with a random forest, remains
+0.012 below it ($p = 0.003$), and the fidelity kernel scores \emph{below} the
+published 78-moment readout. Three observations close the obvious objections.
+
+\begin{enumerate}
+\item The phases are real information but small: 300 Pauli moments with a
+random forest (0.8853) beat 78 $Z$ moments with the same forest (0.8802),
+$+0.005$.
+\item The failure is \textbf{not} exponential kernel
+concentration~\cite{concentration}, the standard pathology for fidelity
+kernels. Off-diagonal fidelity has mean 0.284, minimum 0.0005 and maximum 1.0:
+the kernel is well-spread and still loses. Centring leaves it unchanged, as
+expected for an SVC with a bias term.
+\item More $Z$-basis resolution actively hurts. The full 4096-outcome
+distribution is the weakest arm in the study (0.7927); most outcomes are
+near-empty and contribute variance.
+\end{enumerate}
+
+The deficit therefore lies in the \textbf{state preparation}, not the
+measurement. This conclusion is not an artefact of simulation: the fidelity
+kernel is precisely the quantity hardware would estimate, and finite sampling
+could only degrade it.
+
+\subsection{Scarcity does not favour the fixed map}
+\label{sec:scarcity}
+
+PSE's feature map has \emph{no parameters fitted to data}. Role assignment is a
+chemical rule, the angles are a lookup table, the couplings are topological
+distances. Nothing in the encoding is estimated from the training set, so
+nothing in it can overfit that set. A fingerprint model, by contrast, must
+learn from labels alone which of its sparse bits carry permeability. The
+standard argument from this asymmetry predicts a \textbf{crossover}: the fixed
+map ahead when data is scarce, the learned model overtaking it as data
+accumulates.
+
+For each of the five fold seeds, one scaffold-grouped fold is held out as a
+fixed test set and never touched. Training subsets are drawn from the remaining
+pool at each size, stratified by label, and \emph{the same molecule indices are
+given to every arm}, so arms differ only in their features. Three draws per
+(seed, size); each point is a mean over fifteen fits.
+
+\begin{table}[t]
+\caption{Learning curves: out-of-fold AUC against training-set size, every arm
+given identical training subsets. There is no crossover at any size.}
+\label{tab:curves}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+arm & 50 & 100 & 200 & 400 & 800 & 1200 & 1500 \\
+\midrule
+MACCS 167 + RF   & \best{.833} & \best{.861} & \best{.880} & \best{.896} & \best{.909} & \best{.917} & \best{.919} \\
+PSE 57 par.\ + RF & .787 & .820 & .844 & .866 & .891 & .895 & .899 \\
+ECFP 2048 + RF   & .799 & .825 & .832 & .849 & .867 & .876 & .879 \\
+8 counts + RF    & .769 & .802 & .821 & .844 & .859 & .866 & .867 \\
+PSE circuit + RF & .736 & .758 & .799 & .828 & .854 & .862 & .866 \\
+PSE circuit + SVM & .731 & .749 & .780 & .801 & .829 & .840 & .851 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{There is no crossover at any size} (Table~\ref{tab:curves},
+Figure~\ref{fig:curves}). MACCS leads at all seven sizes and the ordering is
+stable: across the whole sweep exactly one pair exchanges places. The trend
+runs opposite to the prediction --- the PSE gap to MACCS is \emph{largest where
+data is scarcest}, $-0.102$ at 50 training molecules against $-0.069$ at 1500.
+Expressed as data efficiency against MACCS at 50 molecules (AUC 0.8334), the
+published circuit requires approximately 935 molecules to match it, a factor of
+nineteen.
+
+Because low-dimensional dense features may be favoured at small $n$ for reasons
+unrelated to quantum mechanics, the sweep includes \textbf{eight hand-counted
+descriptors} as a dimensionality control. It is the lowest-dimensional arm in
+the study and it places fourth at 50 molecules, behind both fingerprints.
+Dimensionality confers no advantage on this task at any size, so the absence of
+a crossover for PSE is not explained by its feature count.
+
+One cross-reference, to avoid confusion. The 57-parameter control reads 0.8991
+in the last column of Table~\ref{tab:curves} and 0.8949 in
+Table~\ref{tab:control3}. These are different estimators of the same quantity:
+Table~\ref{tab:control3} is full 5-fold cross-validation over all 1955
+molecules averaged across five fold seeds, whereas this column is a single
+held-out fold trained on 1500 molecules. Nothing in either section depends on
+the difference.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig17_learning_curves.pdf}
+  \caption{\textbf{Learning curves on a fixed held-out fold.} 50 to 1500
+  training molecules, five fold seeds by three draws per point, with every arm
+  given identical training subsets. (A) AUC against training-set size on a
+  logarithmic axis; the dotted line marks what the MACCS baseline already
+  reaches with 50 molecules. (B) The same data as a difference against that
+  baseline. No curve crosses zero at any size, and the gaps are widest at the
+  smallest training sets --- the opposite of the predicted crossover.}
+  \label{fig:curves}
+\end{figure*}
+
+% ===========================================================================
+\section{Discussion}
+% ===========================================================================
+
+\subsection{What we claim}
+
+\begin{enumerate}
+\item \textbf{The published 10+2 map is ill-posed.} It is not a function of the
+molecule, and 31.3\,\% of its predictions change when the same compound is
+written differently. This should be fixed before any other claim about it is
+evaluated, and the fix is free.
+\item \textbf{The structure-preserving claim is not supported as published.}
+Two aggregate qubits reproduce the whole positional map; it performs best where
+it discards the most and fails where it discards nothing.
+\item \textbf{The cause is alignment, and we demonstrate it by repair.}
+Aligning qubits to chemical roles raises the backbone block from 0.7444 to
+0.8281 and lets the full map exceed its own summary qubits for the first time.
+A diagnosis that predicts a working repair is more than an explanation of a
+failure.
+\item \textbf{CBE is a genuine improvement to the representation, and not a
+quantum result.} It raises the quantum map by $+0.024$ and a classical model on
+the same inputs by $+0.035$: the gain belongs to the atom-selection rule, and
+both model families collect it.
+\item \textbf{The circuit does not clear the control on its own input.} A
+classical model given the 57 gate parameters PSE loads scores 0.8949 against
+the circuit's 0.8453. The evolution subtracts information.
+\item \textbf{The cause is the map, not the readout.} A ladder of readouts up
+to the fidelity kernel, which compresses nothing, never reaches the control.
+Work on this family of maps should go into state preparation and the chemistry
+it encodes, not into richer measurement.
+\item \textbf{The low-data regime closes rather than opens.} No crossover
+appears between 50 and 1500 training molecules, and the gap is widest at the
+smallest size.
+\item \textbf{There is no quantum advantage here on BBBP.} A
+``competitive with random forest'' finding of this shape reflects a weak
+classical baseline; against MACCS the gap is 0.077 in the classical direction.
+\end{enumerate}
+
+\subsection{What we do not claim}
+
+We do not read this as a verdict on quantum feature maps generally. Our
+evidence is one map family, one task, one scale, and noiseless simulation. We
+read it as evidence that a benchmark of this kind, reported as a single
+cross-validated score, \emph{cannot distinguish a structural encoding from a
+size-and-composition proxy}, and that three cheap controls can: the invariance
+test (Section~\ref{sec:control1}), the block ablation
+(Section~\ref{sec:control2}), and the parameter control
+(Section~\ref{sec:control3}).
+
+We propose all three as minimal requirements for future work in this area. The
+first is structural and applies to any dataset; the second and third are
+empirical and should be repeated elsewhere. We note that a map can pass all
+three and still be uninteresting, and that failing any one of them is
+sufficient to invalidate a quantum-advantage claim.
+
+\subsection{Where we would look next}
+
+The deficit is located in state preparation
+(Section~\ref{sec:readout}), so that is where work should go --- but not, on
+this evidence, by enriching what each qubit carries. We tried the obvious
+version of that in Section~\ref{sec:roleangles} and it moved the backbone block
+without moving the verdict, for a structural reason that generalises: anything
+added to the gate parameters is added to the classical control at the same
+time.
+
+Two directions remain. First, the \emph{entanglement} rather than the
+rotations: the coupling rule here is a fixed function of graph distance, and
+the control shows that the 45 coupling angles already carry most of what the
+map has (0.8775 on their own). Whether a circuit can extract more from them
+than a forest does is an open question that Control~3 would decide cleanly.
+Second, every arm here is a \emph{fixed} map; a trainable encoding is a
+different object and is not tested by these results, though it would still have
+to clear Control~3.
+
+% ===========================================================================
+\section{Limitations}
+% ===========================================================================
+
+\begin{itemize}
+\item \textbf{Simulation only.} All results are exact state-vector simulation.
+Shot noise and hardware error are not modelled; both act against the quantum
+arms, so the comparison is generous to them.
+\item \textbf{One task, one scale.} Conclusions are for BBBP at 1955 molecules.
+The invariance defect of Section~\ref{sec:control1} is structural and
+dataset-independent; everything in Sections~\ref{sec:control2}--\ref{sec:escapes}
+is empirical.
+\item \textbf{CBE's gain is suggestive, not significant} ($p = 0.074$).
+\item \textbf{The $\leq 10$-atom band has seven negatives.} It is reported as
+part of a five-band trend, never alone.
+\item \textbf{Enriching the rotation angle does not help.} Per-role properties
+raise the angle resolution from 10 distinct values to 2081 and improve the
+backbone block, but leave the full circuit unchanged ($p = 0.97$) and widen its
+gap to its own input. We report the published Pauling rule as the primary
+encoding throughout for that reason.
+\item \textbf{Role assignment is greedy}, not a global optimum, and depends on
+a canonical tie-break. It is deterministic and invariant, but not proven
+optimal.
+\item \textbf{Label ceiling.} BBBP mixes passive permeability with
+carrier-mediated transport (L-DOPA crosses via LAT1). No feature map over the
+heavy-atom graph can represent carrier recognition, which bounds every arm,
+classical ones included.
+\item \textbf{Residual label noise.} Four tautomer groups (eight rows) carry
+contradictory labels; they are flagged, not removed.
+\end{itemize}
+
+% ===========================================================================
+\section{Conclusion}
+% ===========================================================================
+
+A fixed-width quantum molecular feature map can post a respectable
+cross-validated score while encoding almost nothing about molecular structure.
+We proposed three controls that detect this --- invariance under atom
+renumbering, a block ablation separating structural from aggregate features,
+and the circuit against a classical model given its own gate parameters --- and
+applied them to a published twelve-qubit map on blood--brain barrier
+permeability. The map fails the first two. We diagnosed the cause as
+misalignment between qubits and chemistry, confirmed the diagnosis by repairing
+it, and found that the repaired map then fails the third control, as does every
+richer readout we could build over the same states and every training-set size
+we could test. The repaired encoding survives as a competitive classical
+descriptor: 57 interpretable numbers within 0.017 AUC of a 167-bit
+substructure key. We offer the three controls, rather than the negative result,
+as the contribution most likely to be useful.
+
+% ===========================================================================
+\section*{Reproducibility}
+% ===========================================================================
+
+Every number in this paper is produced by one of the following commands and is
+committed as a CSV alongside the code, together with 306 automated tests and 35
+dataset-integrity checks.
+
+\vspace{2pt}
+\noindent
+{\footnotesize\ttfamily
+python -m analysis\_features clean\\
+python -m analysis\_features verify\\
+python -m analysis\_features paper-experiments\\
+python -m analysis\_features reviewer-response\\
+python -m analysis\_features pharmacophore\\
+python -m analysis\_features confusion\\
+python -m analysis\_features role-importance\\
+python -m analysis\_features pse-control\\
+python -m analysis\_features pse-quantum\\
+python -m analysis\_features learning-curves\\
+python -m analysis\_features role-angles\\
+pytest tests/ -q
+}
+
+\vspace{4pt}
+\noindent
+% TODO BEFORE SUBMISSION: replace with the public repository URL.
+Code and data: \texttt{<repository URL>}.
+
+% ===========================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+% ===========================================================================
+
+\ifappendix
+\appendices
+\section{Supplementary Figures}
+
+Every figure in this appendix restates a table that already appears in the main
+text; none of the paper's conclusions depends on them. Set
+\texttt{\textbackslash appendixfalse} in the preamble to drop the appendix for a
+tight page limit.
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig10_baselines.pdf}
+  \caption{\textbf{Classical baselines the original comparison omitted}
+  (Table~\ref{tab:landscape}). Bars are mean AUC over five fold seeds with the
+  seed-to-seed standard deviation; the leaky deposited-order arm is drawn in
+  neutral grey and excluded from the comparison.}
+  \label{fig:baselines}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig8_signal_location.pdf}
+  \caption{\textbf{Where the signal lives} (Table~\ref{tab:blocks}). AUC for
+  the backbone block (55 features), the summary block (23 features) and the
+  full readout (78), for the canonical and CBE orderings. Under CBE the summary
+  block alone matches the full map.}
+  \label{fig:signal}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig9_size_dependence.pdf}
+  \caption{\textbf{AUC by molecular size} (Table~\ref{tab:sizebands}). Five
+  heavy-atom bands. The quantum arms rise monotonically with size and fall to
+  chance in the $\leq 10$ band, where the encoding is exact; a classical
+  reference holds 0.78 there.}
+  \label{fig:sizedep}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig12_confusion.pdf}
+  \caption{\textbf{What each model actually calls}
+  (Section~\ref{sec:operating}). Confusion matrices out of 1955 molecules,
+  averaged over five fold seeds, at the native and balanced thresholds.}
+  \label{fig:confusion}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig13_operating_point.pdf}
+  \caption{\textbf{Sensitivity against specificity at a fair operating point}
+  (Section~\ref{sec:operating}). Every arm at Youden's $J$, with MCC printed
+  beside each bar.}
+  \label{fig:operating}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig14_role_importance.pdf}
+  \caption{\textbf{What the classifier leans on, role by role}
+  (Section~\ref{sec:operating}). Group permutation importance on the PSE
+  readout: the AUC lost when one qubit's features are shuffled inside the
+  held-out fold. Role occupancy across the dataset is printed beside each bar.}
+  \label{fig:roleimp}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig16_pse_quantum.pdf}
+  \caption{\textbf{Richer readouts do not close the gap}
+  (Table~\ref{tab:readout}). The same PSE states read out with increasing
+  fidelity: 78 $Z$-basis moments, 300 Pauli moments, the full 4096-outcome
+  distribution, and the fidelity kernel, which discards nothing. The dashed
+  line is the classical control of Section~\ref{sec:control3}. Panel B gives
+  the paired bootstrap difference against that control; every interval lies
+  left of zero.}
+  \label{fig:readoutfig}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig18_role_angles.pdf}
+  \caption{\textbf{A richer rotation angle, and a verdict that does not move}
+  (Table~\ref{tab:roleangles}). Panel A is a slope chart: each row is one arm,
+  with its score under the published Pauling rotation and under the per-role
+  property joined by a line, so the shift is read directly. Colour and marker
+  shape both encode the rotation rule. Panel B is the quantity the experiment
+  exists for --- the distance between the circuit and a classical model given
+  the circuit's own input --- under each rule, with 95\,\% paired-bootstrap
+  intervals.}
+  \label{fig:roleanglesfig}
+\end{figure*}
+\fi
+
+\end{document}

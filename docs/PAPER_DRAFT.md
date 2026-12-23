@@ -4,6 +4,13 @@
 Draft methods and results. Every number in this document is produced by a
 command in §13 and is committed under `results/paper/` as a CSV.
 
+> **This is the long-form draft, not the submission.** The manuscript in IEEE
+> conference format is `paper/main.tex`, cut from this document. Numbers,
+> claims and section order match; the manuscript is shorter and carries five
+> of the twelve figures in its body. When a result changes, change it here
+> first, then carry it across -- this document explains the reasoning, the
+> manuscript only states it.
+
 > **Note for the team.** This draft is a full rewrite. The earlier version was
 > organised as an improvement to the 10+2 feature map, with the controls added
 > afterwards as responses to reviewers. The experiments reversed that order of

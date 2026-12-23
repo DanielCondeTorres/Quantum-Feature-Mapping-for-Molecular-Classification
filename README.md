@@ -641,7 +641,47 @@ written beside it as `.csv`.
 
 ---
 
-## 8. Figure index
+## 8. The paper
+
+The manuscript lives in [`paper/`](paper/) in IEEE conference format, ready for
+submission. It is built from the figures in `results/paper/` directly, so a figure can
+never drift out of step with the paper that cites it.
+
+```bash
+cd paper && make          # -> main.pdf
+```
+
+```bash
+cd paper && make bundle   # -> submission.zip, self-contained for Overleaf
+```
+
+| file | what it is |
+|---|---|
+| `paper/main.tex` | the manuscript, IEEEtran two-column |
+| `paper/refs.bib` | bibliography — **two entries are marked `PLACEHOLDER`** |
+| `paper/Makefile` | `make`, `make pages`, `make bundle`, `make check`, `make clean` |
+| `paper/main.pdf` | the built paper, committed so it can be read without LaTeX |
+
+**Page budget.** 10 pages of body and references, plus 4 pages of supplementary
+figures. Setting `\appendixfalse` in the preamble drops the supplement and leaves
+10 pages. If the venue limit is tighter, `paper/main.tex` carries a commented cut
+ladder in its preamble — four independent cuts, in order, none of which removes a
+number from the paper.
+
+**Before submitting**, four things in `main.tex` and `refs.bib` are deliberately left
+blank and are marked `TODO` or `PLACEHOLDER` in the source: the author block, the
+repository URL, the citation for the original 10+2 map, and the citation for the prior
+chemical-coverage atom selector. `make check` verifies that every cited figure exists;
+it does not verify the bibliography, which still needs a human.
+
+**Figure placement.** Five figures carry the argument and sit in the body: the circuit
+(Fig. 1), Control 1 (Fig. 2), the alignment problem and its fix (Fig. 3), Control 3
+(Fig. 4) and the learning curves (Fig. 5). The remaining eight restate tables that are
+already in the main text, and sit in the appendix.
+
+---
+
+## 9. Figure index
 
 | file | what it shows |
 |---|---|
@@ -666,7 +706,7 @@ written beside it as `.csv`.
 
 ---
 
-## 9. Repository map
+## 10. Repository map
 
 ```
 analysis_features/        cleaning, encodings, experiments, figures
@@ -694,7 +734,11 @@ analysis_features/        cleaning, encodings, experiments, figures
   role_angle_figure.py    Figure 18
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
-docs/PAPER_DRAFT.md       the paper this repository supports
+paper/                    the manuscript in IEEE conference format
+  main.tex                IEEEtran two-column source
+  refs.bib                bibliography (two PLACEHOLDER entries)
+  Makefile                make / make bundle / make check
+docs/PAPER_DRAFT.md       the long-form draft the manuscript is cut from
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
 tests/                    306 tests
@@ -702,7 +746,7 @@ tests/                    306 tests
 
 ---
 
-## 10. License
+## 11. License
 
 MIT, see [`LICENSE`](LICENSE). BBBP is from MoleculeNet (Wu et al., 2018), originally
 Martins et al., 2012.

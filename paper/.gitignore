@@ -1,0 +1,13 @@
+# LaTeX build artefacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bak
+# `make bundle` output: regenerate it, do not commit it
+figures/
+submission.zip
