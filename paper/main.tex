@@ -32,10 +32,14 @@
 % ---------------------------------------------------------------------------
 % PAGE BUDGET
 %
-%   \appendixtrue   -> 14 pages (10 body + references, 4 of supplementary figs)
-%   \appendixfalse  -> 10 pages (body + references)
+%   \appendixfalse  -> 10 pages (body + references).  THE DEFAULT, and what
+%                      gets submitted. The supplementary figures ship as
+%                      their own document, supplement.pdf, built from the
+%                      same supplementary-figures.tex by `make`.
+%   \appendixtrue   -> 14 pages, the two bound together. Useful for reading
+%                      and for arXiv; too long for a 10-page limit.
 %
-% If the venue limit is tighter than 10, cut in this order. Each step is
+% If a venue limit is tighter than 10, cut in this order. Each step is
 % independent, and none of them removes a number -- the tables carry every
 % result, and the figures only restate them.
 %
@@ -53,7 +57,7 @@
 % Fig. 4 (Control 3). Those three are the paper.
 % ---------------------------------------------------------------------------
 \newif\ifappendix
-\appendixtrue
+\appendixfalse
 
 \newcommand{\auc}[2]{$#1 \pm #2$}
 \newcommand{\best}[1]{\textbf{#1}}
@@ -124,7 +128,7 @@ which atoms get one. A common and economical answer is a fixed-width design: a
 \emph{backbone} of $k$ qubits carrying $k$ selected atoms individually, plus a
 small number of \emph{summary} qubits carrying aggregate rotations over
 everything left over. The map studied here is of this kind: ten backbone qubits
-and two summary qubits, which we call the 10+2 map~\cite{tenplustwo}.
+and two summary qubits, which we call the 10+2 map.
 
 Such a map is usually validated by one number --- a cross-validated score
 against a classical baseline. That number is necessary but it is very far from
@@ -360,9 +364,9 @@ bonded atoms sit on backbone qubits. A selector that ranks atoms independently
 by chemical importance picks roughly five disconnected fragments, and the
 entangling layer degenerates to almost nothing (Table~\ref{tab:connectivity}).
 The canonical baseline is connected only because a SMILES traversal \emph{is} a
-walk --- a property of the notation, not a chemical insight. Prior work that
-selected atoms by chemical coverage~\cite{coverageselector} was therefore
-handicapped by a mechanism unrelated to its chemistry.
+walk --- a property of the notation, not a chemical insight. Any selector that
+selects atoms by chemical coverage alone is therefore handicapped by a
+mechanism unrelated to its chemistry.
 
 \begin{table}[t]
 \caption{Backbone connectivity by atom-selection rule, and the AUC that
@@ -1061,94 +1065,9 @@ Code and data: \texttt{<repository URL>}.
 \section{Supplementary Figures}
 
 Every figure in this appendix restates a table that already appears in the main
-text; none of the paper's conclusions depends on them. Set
-\texttt{\textbackslash appendixfalse} in the preamble to drop the appendix for a
-tight page limit.
+text; none of the paper's conclusions depends on them.
 
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig10_baselines.pdf}
-  \caption{\textbf{Classical baselines the original comparison omitted}
-  (Table~\ref{tab:landscape}). Bars are mean AUC over five fold seeds with the
-  seed-to-seed standard deviation; the leaky deposited-order arm is drawn in
-  neutral grey and excluded from the comparison.}
-  \label{fig:baselines}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig8_signal_location.pdf}
-  \caption{\textbf{Where the signal lives} (Table~\ref{tab:blocks}). AUC for
-  the backbone block (55 features), the summary block (23 features) and the
-  full readout (78), for the canonical and CBE orderings. Under CBE the summary
-  block alone matches the full map.}
-  \label{fig:signal}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig9_size_dependence.pdf}
-  \caption{\textbf{AUC by molecular size} (Table~\ref{tab:sizebands}). Five
-  heavy-atom bands. The quantum arms rise monotonically with size and fall to
-  chance in the $\leq 10$ band, where the encoding is exact; a classical
-  reference holds 0.78 there.}
-  \label{fig:sizedep}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig12_confusion.pdf}
-  \caption{\textbf{What each model actually calls}
-  (Section~\ref{sec:operating}). Confusion matrices out of 1955 molecules,
-  averaged over five fold seeds, at the native and balanced thresholds.}
-  \label{fig:confusion}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig13_operating_point.pdf}
-  \caption{\textbf{Sensitivity against specificity at a fair operating point}
-  (Section~\ref{sec:operating}). Every arm at Youden's $J$, with MCC printed
-  beside each bar.}
-  \label{fig:operating}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig14_role_importance.pdf}
-  \caption{\textbf{What the classifier leans on, role by role}
-  (Section~\ref{sec:operating}). Group permutation importance on the PSE
-  readout: the AUC lost when one qubit's features are shuffled inside the
-  held-out fold. Role occupancy across the dataset is printed beside each bar.}
-  \label{fig:roleimp}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig16_pse_quantum.pdf}
-  \caption{\textbf{Richer readouts do not close the gap}
-  (Table~\ref{tab:readout}). The same PSE states read out with increasing
-  fidelity: 78 $Z$-basis moments, 300 Pauli moments, the full 4096-outcome
-  distribution, and the fidelity kernel, which discards nothing. The dashed
-  line is the classical control of Section~\ref{sec:control3}. Panel B gives
-  the paired bootstrap difference against that control; every interval lies
-  left of zero.}
-  \label{fig:readoutfig}
-\end{figure*}
-
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=0.78\textwidth]{fig18_role_angles.pdf}
-  \caption{\textbf{A richer rotation angle, and a verdict that does not move}
-  (Table~\ref{tab:roleangles}). Panel A is a slope chart: each row is one arm,
-  with its score under the published Pauling rotation and under the per-role
-  property joined by a line, so the shift is read directly. Colour and marker
-  shape both encode the rotation rule. Panel B is the quantity the experiment
-  exists for --- the distance between the circuit and a classical model given
-  the circuit's own input --- under each rule, with 95\,\% paired-bootstrap
-  intervals.}
-  \label{fig:roleanglesfig}
-\end{figure*}
+\input{supplementary-figures}
 \fi
 
 \end{document}

@@ -1,0 +1,93 @@
+% ===========================================================================
+%  Shared figure fragment. Included by BOTH main.tex (when \appendixtrue)
+%  and supplement.tex, so the two never drift apart. It deliberately carries
+%  no \section, no \appendices and no document framing -- each including
+%  document supplies its own.
+%
+%  Every figure here restates a table that is already in the main text, so
+%  the paper stands without this file.
+% ===========================================================================
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig10_baselines.pdf}
+  \caption{\textbf{Classical baselines the original comparison omitted}
+  (Table~\ref{tab:landscape}). Bars are mean AUC over five fold seeds with the
+  seed-to-seed standard deviation; the leaky deposited-order arm is drawn in
+  neutral grey and excluded from the comparison.}
+  \label{fig:baselines}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig8_signal_location.pdf}
+  \caption{\textbf{Where the signal lives} (Table~\ref{tab:blocks}). AUC for
+  the backbone block (55 features), the summary block (23 features) and the
+  full readout (78), for the canonical and CBE orderings. Under CBE the summary
+  block alone matches the full map.}
+  \label{fig:signal}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig9_size_dependence.pdf}
+  \caption{\textbf{AUC by molecular size} (Table~\ref{tab:sizebands}). Five
+  heavy-atom bands. The quantum arms rise monotonically with size and fall to
+  chance in the $\leq 10$ band, where the encoding is exact; a classical
+  reference holds 0.78 there.}
+  \label{fig:sizedep}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig12_confusion.pdf}
+  \caption{\textbf{What each model actually calls}
+  (Section~\ref{sec:operating}). Confusion matrices out of 1955 molecules,
+  averaged over five fold seeds, at the native and balanced thresholds.}
+  \label{fig:confusion}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig13_operating_point.pdf}
+  \caption{\textbf{Sensitivity against specificity at a fair operating point}
+  (Section~\ref{sec:operating}). Every arm at Youden's $J$, with MCC printed
+  beside each bar.}
+  \label{fig:operating}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig14_role_importance.pdf}
+  \caption{\textbf{What the classifier leans on, role by role}
+  (Section~\ref{sec:operating}). Group permutation importance on the PSE
+  readout: the AUC lost when one qubit's features are shuffled inside the
+  held-out fold. Role occupancy across the dataset is printed beside each bar.}
+  \label{fig:roleimp}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig16_pse_quantum.pdf}
+  \caption{\textbf{Richer readouts do not close the gap}
+  (Table~\ref{tab:readout}). The same PSE states read out with increasing
+  fidelity: 78 $Z$-basis moments, 300 Pauli moments, the full 4096-outcome
+  distribution, and the fidelity kernel, which discards nothing. The dashed
+  line is the classical control of Section~\ref{sec:control3}. Panel B gives
+  the paired bootstrap difference against that control; every interval lies
+  left of zero.}
+  \label{fig:readoutfig}
+\end{figure*}
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig18_role_angles.pdf}
+  \caption{\textbf{A richer rotation angle, and a verdict that does not move}
+  (Table~\ref{tab:roleangles}). Panel A is a slope chart: each row is one arm,
+  with its score under the published Pauling rotation and under the per-role
+  property joined by a line, so the shift is read directly. Colour and marker
+  shape both encode the rotation rule. Panel B is the quantity the experiment
+  exists for --- the distance between the circuit and a classical model given
+  the circuit's own input --- under each rule, with 95\,\% paired-bootstrap
+  intervals.}
+  \label{fig:roleanglesfig}
+\end{figure*}

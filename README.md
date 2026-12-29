@@ -648,36 +648,55 @@ submission. It is built from the figures in `results/paper/` directly, so a figu
 never drift out of step with the paper that cites it.
 
 ```bash
-cd paper && make          # -> main.pdf
+cd paper && make
 ```
+
+That produces **two** PDFs:
+
+| file | pages | what it is |
+|---|---:|---|
+| `paper/main.pdf` | 10 | the paper, body and references |
+| `paper/supplement.pdf` | 5 | the eight supplementary figures |
+
+The paper is capped at **10 pages**, so the supplementary figures ship as their own
+document rather than as an appendix. Both read the same
+`paper/supplementary-figures.tex`, so they cannot drift apart; `main.tex` can also
+absorb them as an appendix by setting `\appendixtrue`, which is the right form for
+arXiv.
 
 ```bash
 cd paper && make bundle   # -> submission.zip, self-contained for Overleaf
 ```
 
+```bash
+cd paper && make pages    # page count of both documents
+```
+
 | file | what it is |
 |---|---|
 | `paper/main.tex` | the manuscript, IEEEtran two-column |
-| `paper/refs.bib` | bibliography — **two entries are marked `PLACEHOLDER`** |
-| `paper/Makefile` | `make`, `make pages`, `make bundle`, `make check`, `make clean` |
-| `paper/main.pdf` | the built paper, committed so it can be read without LaTeX |
+| `paper/supplement.tex` | the supplementary figures as their own document |
+| `paper/supplementary-figures.tex` | the eight figures, shared by both |
+| `paper/refs.bib` | bibliography |
+| `paper/Makefile` | `make`, `make pages`, `make bundle`, `make check`, `make check-refs` |
 
-**Page budget.** 10 pages of body and references, plus 4 pages of supplementary
-figures. Setting `\appendixfalse` in the preamble drops the supplement and leaves
-10 pages. If the venue limit is tighter, `paper/main.tex` carries a commented cut
-ladder in its preamble — four independent cuts, in order, none of which removes a
-number from the paper.
+**Build order matters.** `supplement.tex` pulls its table and section numbers out of
+`main.aux` with the `xr` package, so the paper must be built first. A missing
+`main.aux` does not fail the build — every reference silently prints as `??` — so
+`make` enforces the order and `make check-refs` fails loudly if anything did not
+resolve. On Overleaf, compile `main.tex` before `supplement.tex`.
 
-**Before submitting**, four things in `main.tex` and `refs.bib` are deliberately left
-blank and are marked `TODO` or `PLACEHOLDER` in the source: the author block, the
-repository URL, the citation for the original 10+2 map, and the citation for the prior
-chemical-coverage atom selector. `make check` verifies that every cited figure exists;
-it does not verify the bibliography, which still needs a human.
+**Before submitting**, two things are deliberately blank and marked `TODO` in the
+source: the author block (in both `main.tex` and `supplement.tex` — keep them in
+step) and the repository URL. `make check` verifies that every cited figure exists
+and `make check-refs` that every cross-reference resolved; neither checks the
+bibliography, which still needs a human.
 
-**Figure placement.** Five figures carry the argument and sit in the body: the circuit
-(Fig. 1), Control 1 (Fig. 2), the alignment problem and its fix (Fig. 3), Control 3
-(Fig. 4) and the learning curves (Fig. 5). The remaining eight restate tables that are
-already in the main text, and sit in the appendix.
+**Figure placement.** Five figures carry the argument and sit in the paper: the
+circuit (Fig. 1), Control 1 (Fig. 2), the alignment problem and its fix (Fig. 3),
+Control 3 (Fig. 4) and the learning curves (Fig. 5). The remaining eight restate
+tables that are already in the main text, and go in the supplement. Every result
+appears as a table regardless, so no cut to the figure budget removes a number.
 
 ---
 
@@ -735,9 +754,11 @@ analysis_features/        cleaning, encodings, experiments, figures
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 paper/                    the manuscript in IEEE conference format
-  main.tex                IEEEtran two-column source
-  refs.bib                bibliography (two PLACEHOLDER entries)
-  Makefile                make / make bundle / make check
+  main.tex                the paper, IEEEtran two-column (10 pages)
+  supplement.tex          the supplementary figures (5 pages)
+  supplementary-figures.tex   the eight figures, shared by both
+  refs.bib                bibliography
+  Makefile                make / make bundle / make check / make check-refs
 docs/PAPER_DRAFT.md       the long-form draft the manuscript is cut from
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study

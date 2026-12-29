@@ -1,0 +1,59 @@
+% ===========================================================================
+%  Supplementary figures, as their own document.
+%
+%  The paper is capped at 10 pages, so these eight figures ship separately
+%  rather than as an appendix. They are read from supplementary-figures.tex,
+%  the same file main.tex includes when \appendixtrue, so the two can never
+%  drift apart.
+%
+%  Table and section numbers are pulled out of main.aux by the xr package, so
+%  a cross-reference here always matches the number the reader sees in the
+%  paper. THIS MEANS main.pdf MUST BE BUILT FIRST -- the Makefile enforces it.
+%  If main.aux is missing, every reference prints as ?? and the build still
+%  succeeds, so check the log rather than trusting a clean exit.
+% ===========================================================================
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xr}
+
+\externaldocument{main}
+\graphicspath{{figures/}{../results/paper/}}
+
+\begin{document}
+
+\title{Supplementary Figures\\
+\large What Does a Fixed-Width Quantum Molecular Feature Map Encode?\\
+Three Controls, Applied to Blood--Brain Barrier Permeability}
+
+% TODO BEFORE SUBMISSION: keep this author block in step with main.tex.
+\author{\IEEEauthorblockN{First Author\IEEEauthorrefmark{1},
+Second Author\IEEEauthorrefmark{1},
+Third Author\IEEEauthorrefmark{2}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Affiliation One, City, Country}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Affiliation Two, City, Country}}
+
+\maketitle
+
+\section*{About these figures}
+
+Every figure in this supplement restates a table that already appears in the
+main text, and \textbf{no conclusion in the paper depends on any of them}. They
+are provided because a trend is easier to read as a picture than as a row of
+numbers, not because they carry evidence the paper is missing. Each caption
+names the table it corresponds to, and the table and section numbers below are
+the ones used in the paper.
+
+The five figures that do carry the argument --- the circuit, Control~1, the
+alignment problem and its fix, Control~3, and the learning curves --- are in
+the paper itself.
+
+\input{supplementary-figures}
+
+\end{document}
