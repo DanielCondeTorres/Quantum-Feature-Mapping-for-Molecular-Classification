@@ -24,17 +24,19 @@ are used for the leakage audits:
 
 ### 1.1 Full-dataset cleaning
 
-`python -m experiments.clean_bbbp_full` processes the complete raw file
-`data/bbbp_mol/bbbp.csv` (2039 rows, columns `SMILES` and `label`) into
-`data/BBBP_clean_full.csv`. The per-stage counts are saved in
-`data/BBBP_clean_log.txt` and the decisions in
-`data/BBBP_clean_settings.json` together with the RDKit version (2024.03.5).
+`python -m analysis_features clean` processes the complete raw file
+`data/raw/BBBP.csv` (2050 rows) into `data/processed/BBBP_clean_full.csv`.
+The per-stage counts are saved in `data/processed/BBBP_clean_log.txt`, the
+decisions in `data/processed/BBBP_clean_settings.json` together with the RDKit
+version (2025.09.6), and every removed or altered row in its own audit file
+(`BBBP_invalid_smiles.csv`, `BBBP_fragment_audit.csv`,
+`BBBP_excluded_molecules.csv`, `BBBP_clean_audit.csv`).
 
 | Stage | Effect | Rows |
 |---|---|---:|
-| Input | raw file | 2039 |
-| Parse failures | none | 2039 |
-| Salt stripping | 105 strings had extra fragments; largest organic fragment kept | 2039 |
+| Input | raw file | 2050 |
+| Parse failures | 11 SMILES RDKit cannot sanitise, listed in `BBBP_invalid_smiles.csv` | 2039 |
+| Salt stripping | 105 rows had extra fragments; largest organic fragment kept | 2039 |
 | Canonicalization | isomeric canonical SMILES, stereo preserved | 2039 |
 | Conflicting labels | 11 structures (22 rows) excluded | 2017 |
 | Duplicate collapse | 62 rows removed | **1955** |
@@ -46,16 +48,19 @@ string. This matters: the first entry, propranolol, is written as
 counterion would occupy qubit 0. Formal charges are **kept, never
 neutralized**: a protonated amine is a different permeating species than its
 free base, so neutralization would silently change the label we are trying to
-predict. A `formal_charge` column is provided (79 structures remain charged
-after salt stripping). Tautomers are **not canonicalized**; RDKit's
+predict. A `formal_charge` column is provided (34 structures are charged after
+salt stripping). Tautomers are **not canonicalized**; RDKit's
 `TautomerEnumerator` is used only to group structures and flag groups whose
 members have opposite labels.
 
-All ten elements present (C, O, N, Cl, S, F, Br, P, I, B) are covered by the
-electronegativity table; the script asserts this explicitly instead of relying
-on the table's `_default` fallback. The output adds `heavy_atom_count`,
+The ten elements present (B, Br, C, Cl, F, I, N, O, P, S) are checked against
+the original authors' table, which lists ten elements but not these: **Br, I
+and P are missing from it**. They are flagged and added explicitly (Pauling
+values), and the pipeline raises on any element still missing instead of
+falling back to a numeric default. The output adds `heavy_atom_count`,
 `bond_count` (heavy-atom bonds only, matching the circuit's implicit
-hydrogens), `atoms_beyond_10`, `in_previous_250`, and two audit flags.
+hydrogens), `atoms_beyond_10`, `formal_charge`, `in_previous_250`, and two
+audit flags.
 
 **Flags for the paper.** Eleven structures have contradictory labels, including
 propranolol and aspirin; they are excluded because no external evidence was

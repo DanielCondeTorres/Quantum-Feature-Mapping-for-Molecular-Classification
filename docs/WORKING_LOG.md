@@ -68,7 +68,7 @@ the method README.
 │   ├── final_comparison/    # Master table: all feature families on the clean 50/50 set
 │   └── full_dataset/        # Scaffold-held-out benchmark on all 1955 cleaned molecules
 ├── data/bbbp_mol/                   # raw input + 500 generated .mol files
-├── data/BBBP_clean_full.csv         # 1955 cleaned structures from the raw dataset
+├── data/processed/                  # cleaned CSV, audit CSV, per-stage log and settings
 ├── BBBP_balanced_50_50.csv          # 125/125, no original row number
 ├── BBBP_balanced_50_50_canonical.csv  # Same, with canonical SMILES
 ├── experiments/          # Shared tools and reproducible benchmark entry points

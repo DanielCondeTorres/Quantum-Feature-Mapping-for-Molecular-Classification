@@ -1,5 +1,5 @@
 {
-  "dataset": "data/BBBP_clean_full.csv",
+  "dataset": "data/processed/BBBP_clean_full.csv",
   "n_molecules": 1955,
   "n_scaffolds": 1016,
   "split": "StratifiedGroupKFold by Bemis-Murcko; acyclic molecules share one group",

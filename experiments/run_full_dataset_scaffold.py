@@ -4,7 +4,7 @@ Run from the repository root:
 
     python -m experiments.run_full_dataset_scaffold
 
-Uses the 1955 cleaned structures from ``data/BBBP_clean_full.csv`` and five
+Uses the 1955 cleaned structures from ``data/processed/BBBP_clean_full.csv`` and five
 Bemis-Murcko scaffold groups (acyclic molecules share one group). This is the
 generalization test recommended in the methods section: unlike the random
 250-molecule splits, no scaffold appears in both training and test.
@@ -40,8 +40,10 @@ from molecular_encoding.quantum.quantum_algorithms import (
 from molecular_encoding.quantum.readout import features_from_probabilities
 from molecular_encoding.quantum.simulator import statevector_features
 
+from analysis_features.benchmark import load_frame
+
 RDLogger.DisableLog("rdApp.*")
-CLEAN = Path("data/BBBP_clean_full.csv")
+CLEAN = Path("data/processed/BBBP_clean_full.csv")
 OUT = Path("analysis/full_dataset")
 TABLES = OUT / "tables"
 FIGURES = OUT / "figures"
@@ -82,7 +84,10 @@ def _forest(features, y, splits, seed: int):
 def main() -> None:
     TABLES.mkdir(parents=True, exist_ok=True)
     FIGURES.mkdir(parents=True, exist_ok=True)
-    frame = pd.read_csv(CLEAN)
+    # Same rows, order and labels as the superseded data/BBBP_clean_full.csv;
+    # `source_row` is the raw table's row number, now called `source_num`.
+    frame = load_frame()
+    frame["source_row"] = frame["source_num"]
     y = frame["label"].to_numpy()
     smiles = frame["canonical_smiles"].astype(str).tolist()
     source_smiles = frame["source_smiles"].astype(str).tolist()
