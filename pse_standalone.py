@@ -1,616 +1,542 @@
-"""Pharmacophore Slot Embedding (PSE) -- a single self-contained file.
+"""Pharmacophore Slot Embedding: a 12-qubit molecular feature map.
 
-WHAT THIS IS
-------------
-A 12-qubit quantum feature map for molecules in which **each qubit is a named
-chemical role, not a position in the file**.
+Each qubit is a named chemical role, not a position in the file.
 
-The map it replaces (the "10+2" map) gives qubit k to "the k-th atom" of the
-molecule as written. The k-th atom of aspirin and the k-th atom of morphine
-have nothing in common, so feature k is not a comparable quantity across
-molecules -- the classifier is handed a column that means something different
-in every row. Worse, re-writing the same molecule with its atoms renumbered,
-which is not a chemical change at all, produces a different feature vector:
-31.3 % of held-out predictions flip.
+    q0 basic amine      q3 lipophilic   q6 aromatic 2   q9  topological centre
+    q1 H-bond donor     q4 polar        q7 halogen      q10 summary, chemical
+    q2 H-bond acceptor  q5 aromatic 1   q8 acyl centre  q11 summary, structural
 
-PSE fixes the alignment. Qubit 0 is always the basic amine nitrogen, qubit 7 is
-always the halogen, and so on. Every selection rule is a function of the
-molecular graph with canonical-rank tie-breaking, so the encoding is **exactly
-permutation invariant**: renumber the atoms however you like and the 78
-features come back bit-identical.
+The map this replaces gives qubit k to "the k-th atom as written", so feature k
+means a different thing in every molecule, and renumbering the atoms -- not a
+chemical change -- flips 31.3 % of predictions. Here every rule is a function
+of the molecular graph with canonical-rank tie-breaking, so the encoding is
+exactly permutation invariant. `python pse_standalone.py` measures that.
 
-    q0  basic amine nitrogen        q5  largest aromatic system
-    q1  strongest H-bond donor      q6  second aromatic system
-    q2  strongest H-bond acceptor   q7  halogen
-    q3  most lipophilic atom        q8  carbonyl / sulfonyl centre
-    q4  most polar atom             q9  topological centre
-    q10, q11  aggregate summaries of every atom that did not get a qubit
+    from pse_standalone import encode
+    X = np.vstack([encode(s) for s in smiles])     # (n, 78)
 
-Nothing here is fitted to labels. The roles come from passive blood-brain
-barrier permeation chemistry (Lipinski 1997; Hitchcock & Pennington 2006;
-Wager CNS-MPO 2010) and every per-atom number is RDKit's own.
-
-HOW TO USE IT
--------------
-    from pse_standalone import pse_embed
-
-    result = pse_embed("CC(C)NCC(O)COc1cccc2ccccc12")   # propranolol
-    result.features          # (78,) float64 -- feed this to any classifier
-    result.slots             # which atom landed on which qubit, and why
-    result.parameters        # the 57 gate parameters the circuit actually loads
-
-Run it directly for a demonstration and a self-test:
-
-    python pse_standalone.py
-
-REQUIREMENTS
-------------
-    numpy, rdkit        (pip install numpy rdkit)
-
-Nothing else -- no project checkout, no quantum SDK. The circuit is simulated
-exactly with a 4096-amplitude state vector, which is small enough to be
-instant.
-
-SCOPE
------
-This file is the published Pauling rotation, theta = 0.1 * chi^2, which is the
-primary encoding reported in the paper. A variant that writes each role's own
-defining property into its angle lives in the full project
-(`analysis_features/role_angles.py`); it raises the angle resolution from 10
-distinct values to 2081 but does not change any conclusion, so it is left out
-here to keep this file to one page of concepts.
+Needs numpy and rdkit, nothing else. Read it in four stops: ROLES (the ten
+rules, as a table), choose_atoms, build_state, read_out.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from math import pi
+from typing import Callable
 
 import numpy as np
 from rdkit import Chem, RDConfig
 from rdkit.Chem import ChemicalFeatures, rdMolDescriptors
 
-__all__ = ["pse_embed", "PSEResult", "SlotAssignment", "assign_slots",
-           "pse_statevector", "SLOT_NAMES", "FILL_ORDER"]
+__all__ = ["encode", "pse_embed", "Encoding", "Slot", "ROLES", "FILL_ORDER",
+           "choose_atoms", "build_state", "read_out", "Molecule"]
 
-# ---------------------------------------------------------------------------
-# Constants -- identical to the published map, so the two agree where they
-# overlap and any difference is attributable to the slot assignment alone.
-# ---------------------------------------------------------------------------
+N_BACKBONE = 10                   # qubits holding one atom each
+N_QUBITS = 12                     # plus two summary qubits
+ALPHA = 0.1                       # rotation is ALPHA * electronegativity^2
+TAIL_MARGIN = 0.05                # summary angles live in [margin, pi-margin]
 
-N_BACKBONE = 10      # qubits that each carry one atom
-N_TAIL = 2           # aggregate summary qubits
-N_QUBITS = N_BACKBONE + N_TAIL
-ALPHA = 0.1          # theta_atom = ALPHA * electronegativity ** 2
-TAIL_MARGIN = 0.05   # summary angles live in [margin, pi - margin]
-
-# Pauling electronegativities. Deliberately explicit: the original circuit used
-# `EN_MAP.get(symbol, 1.0)`, so any element outside its short table silently
-# received the same angle as carbon. Here an unknown element raises.
-PAULING_EN: dict[str, float] = {
+PAULING = {
     "H": 2.20, "Li": 0.98, "Be": 1.57, "B": 2.04, "C": 2.55, "N": 3.04,
     "O": 3.44, "F": 3.98, "Na": 0.93, "Mg": 1.31, "Al": 1.61, "Si": 1.90,
     "P": 2.19, "S": 2.58, "Cl": 3.16, "K": 0.82, "Ca": 1.00, "Fe": 1.83,
     "Cu": 1.90, "Zn": 1.65, "Se": 2.55, "Br": 2.96, "I": 2.66,
 }
 
-HALOGENS = {"F", "Cl", "Br", "I"}
 
-SLOT_NAMES = (
-    "basic_amine", "hbond_donor", "hbond_acceptor", "lipophilic", "polar",
-    "aromatic_1", "aromatic_2", "halogen", "acyl_centre", "topological_centre",
-)
+# ===========================================================================
+#  Molecule -- the chemistry each rule draws on, computed once per molecule
+# ===========================================================================
 
-# Slots claim their atom in THIS order, which is NOT the qubit order. A rare,
-# specific role must get first refusal: the last three rules accept any heavy
-# atom, so if the generic "most lipophilic atom" slot went first it would
-# swallow diazepam's chlorine and leave the halogen qubit empty on a molecule
-# that plainly has a halogen. This is not hypothetical -- fixing it moved the
-# full map from 0.8361 to 0.8453 AUC and halogen occupancy from 15.2 % to
-# 32.1 %.
-FILL_ORDER = (
-    "basic_amine", "halogen", "acyl_centre", "hbond_donor", "hbond_acceptor",
-    "aromatic_1", "aromatic_2", "lipophilic", "polar", "topological_centre",
-)
+class Molecule:
+    """One molecule, with its per-atom chemistry worked out up front.
 
-assert len(SLOT_NAMES) == N_BACKBONE
-assert set(FILL_ORDER) == set(SLOT_NAMES)
-
-
-def electronegativity(symbol: str) -> float:
-    """Pauling value, or raise. A silent numeric default is not allowed."""
-    try:
-        return PAULING_EN[symbol]
-    except KeyError:
-        raise KeyError(
-            f"No Pauling electronegativity for {symbol!r}. Add it to "
-            "PAULING_EN explicitly; a silent default would hand this element "
-            "the same angle as carbon without telling you."
-        ) from None
-
-
-# ---------------------------------------------------------------------------
-# Per-atom chemistry, all of it straight from RDKit
-# ---------------------------------------------------------------------------
-
-_FACTORY = None
-
-
-def _feature_factory():
-    """RDKit's pharmacophore feature factory, built once and reused."""
-    global _FACTORY
-    if _FACTORY is None:
-        from pathlib import Path
-        definition = Path(RDConfig.RDDataDir) / "BaseFeatures.fdef"
-        _FACTORY = ChemicalFeatures.BuildFeatureFactory(str(definition))
-    return _FACTORY
-
-
-def heavy_atom_indices(mol: Chem.Mol) -> list[int]:
-    """Indices of non-hydrogen atoms."""
-    return [a.GetIdx() for a in mol.GetAtoms() if a.GetAtomicNum() > 1]
-
-
-def canonical_ranks(mol: Chem.Mol) -> dict[int, int]:
-    """Input-order-independent atom ranks. Every tie below breaks on these,
-    which is the single reason the whole encoding is permutation invariant."""
-    return {
-        idx: rank
-        for idx, rank in enumerate(Chem.CanonicalRankAtoms(mol, breakTies=True))
-    }
-
-
-def role_tokens(mol: Chem.Mol) -> dict[int, set[str]]:
-    """Per-atom tokens: donor, acceptor, heteroatom, charged.
-
-    Donors and acceptors come from RDKit's own pharmacophore definitions,
-    evaluated on the molecule with explicit hydrogens added.
+    Every method below is a function of the graph alone. None of them can see
+    the order the atoms were written in, which is what makes the encoding
+    invariant; `rank` is the one place order could leak in, and it is RDKit's
+    canonical rank, which is itself order-independent.
     """
-    donors: set[int] = set()
-    acceptors: set[int] = set()
-    for feature in _feature_factory().GetFeaturesForMol(Chem.AddHs(mol)):
-        atom_ids = {i for i in feature.GetAtomIds() if i < mol.GetNumAtoms()}
-        if feature.GetFamily() == "Donor":
-            donors.update(atom_ids)
-        elif feature.GetFamily() == "Acceptor":
-            acceptors.update(atom_ids)
 
-    tokens: dict[int, set[str]] = {}
-    for atom in mol.GetAtoms():
-        if atom.GetAtomicNum() <= 1:
-            continue
-        idx = atom.GetIdx()
-        roles: set[str] = set()
-        if atom.GetFormalCharge() != 0:
-            roles.add("charged")
-        if idx in donors:
-            roles.add("donor")
-        if idx in acceptors:
-            roles.add("acceptor")
-        if atom.GetAtomicNum() != 6:
-            roles.add("heteroatom")
-        tokens[idx] = roles
-    return tokens
+    _factory = None
+
+    def __init__(self, mol: Chem.Mol):
+        self.mol = mol
+        self.heavy = [a.GetIdx() for a in mol.GetAtoms() if a.GetAtomicNum() > 1]
+        self.rank = dict(enumerate(Chem.CanonicalRankAtoms(mol, breakTies=True)))
+        self.distance = Chem.GetDistanceMatrix(mol)
+        self._tpsa = _contributions(rdMolDescriptors._CalcTPSAContribs, mol)
+        self._logp = _contributions(rdMolDescriptors._CalcCrippenContribs, mol,
+                                    first=True)
+        self.donors, self.acceptors = self._pharmacophore_features()
+
+    # -- small helpers ------------------------------------------------------
+
+    def symbol(self, i: int) -> str:
+        return self.mol.GetAtomWithIdx(i).GetSymbol()
+
+    def atom(self, i: int) -> Chem.Atom:
+        return self.mol.GetAtomWithIdx(i)
+
+    def _pharmacophore_features(self) -> tuple[set[int], set[int]]:
+        if Molecule._factory is None:
+            from pathlib import Path
+            Molecule._factory = ChemicalFeatures.BuildFeatureFactory(
+                str(Path(RDConfig.RDDataDir) / "BaseFeatures.fdef"))
+        donors: set[int] = set()
+        acceptors: set[int] = set()
+        n = self.mol.GetNumAtoms()
+        for feature in Molecule._factory.GetFeaturesForMol(Chem.AddHs(self.mol)):
+            ids = {i for i in feature.GetAtomIds() if i < n}
+            if feature.GetFamily() == "Donor":
+                donors |= ids
+            elif feature.GetFamily() == "Acceptor":
+                acceptors |= ids
+        return donors, acceptors
+
+    # -- CANDIDATES: which atoms may apply for a role -----------------------
+
+    def all_heavy(self) -> list[int]:
+        return self.heavy
+
+    def basic_nitrogens(self) -> list[int]:
+        """Nitrogen that is actually basic: not aromatic, not an amide.
+
+        An amide N is not protonated at pH 7.4, so letting it in would mix two
+        different chemistries on the same qubit.
+        """
+        return [i for i in self.heavy
+                if self.symbol(i) == "N"
+                and not self.atom(i).GetIsAromatic()
+                and not self._is_amide(i)]
+
+    def halogens(self) -> list[int]:
+        return [i for i in self.heavy if self.symbol(i) in {"F", "Cl", "Br", "I"}]
+
+    def acyl_centres(self) -> list[int]:
+        """C or S carrying a double bond to oxygen."""
+        return [i for i in self.heavy
+                if self.symbol(i) in {"C", "S"} and self._has_double_bond_to_O(i)]
+
+    def donor_atoms(self) -> list[int]:
+        return [i for i in self.heavy if i in self.donors]
+
+    def acceptor_atoms(self) -> list[int]:
+        return [i for i in self.heavy if i in self.acceptors]
+
+    def largest_ring_system(self) -> list[int]:
+        systems = self.aromatic_systems()
+        return systems[0] if systems else []
+
+    def second_ring_system(self) -> list[int]:
+        systems = self.aromatic_systems()
+        return systems[1] if len(systems) > 1 else []
+
+    # -- SCORES: which applicant wins -------------------------------------
+
+    def prefers_sp3(self, i: int) -> float:
+        return 1.0 if self.atom(i).GetHybridization() == \
+            Chem.HybridizationType.SP3 else 0.0
+
+    def electronegativity(self, i: int) -> float:
+        """Pauling value, or raise. The original circuit used a silent default
+        of 1.0, which handed bromine and iodine roughly carbon's angle."""
+        symbol = self.symbol(i)
+        try:
+            return PAULING[symbol]
+        except KeyError:
+            raise KeyError(
+                f"No Pauling electronegativity for {symbol!r}. Add it to "
+                "PAULING explicitly rather than defaulting silently."
+            ) from None
+
+    def polarity(self, i: int) -> float:
+        """Per-atom TPSA. Note Ertl's scheme puts a carbonyl's contribution on
+        the OXYGEN, so a carbonyl carbon scores 0.0."""
+        return self._tpsa.get(i, 0.0)
+
+    def greasiness(self, i: int) -> float:
+        """Wildman-Crippen per-atom logP contribution."""
+        return self._logp.get(i, 0.0)
+
+    def centrality(self, i: int) -> float:
+        """Negative eccentricity: highest for the atom whose farthest
+        neighbour is nearest, i.e. the middle of the molecule."""
+        return -float(max(self.distance[i][j] for j in self.heavy))
+
+    def canonical_order(self, i: int) -> float:
+        return -float(self.rank[i])
+
+    # -- the two bits of graph work the rules above need --------------------
+
+    def _is_amide(self, i: int) -> bool:
+        for neighbour in self.atom(i).GetNeighbors():
+            if neighbour.GetSymbol() in {"C", "S"} and any(
+                    b.GetBondType() == Chem.BondType.DOUBLE
+                    and b.GetOtherAtom(neighbour).GetSymbol() == "O"
+                    for b in neighbour.GetBonds()):
+                return True
+        return False
+
+    def _has_double_bond_to_O(self, i: int) -> bool:
+        return any(b.GetBondType() == Chem.BondType.DOUBLE
+                   and b.GetOtherAtom(self.atom(i)).GetSymbol() == "O"
+                   for b in self.atom(i).GetBonds())
+
+    def aromatic_systems(self) -> list[list[int]]:
+        """Fused aromatic ring systems, largest first."""
+        rings = [set(r) for r in self.mol.GetRingInfo().AtomRings()
+                 if all(self.atom(i).GetIsAromatic() for i in r)]
+        merged: list[set[int]] = []
+        for ring in rings:
+            touching = [s for s in merged if s & ring]
+            combined = set(ring)
+            for piece in touching:
+                combined |= piece
+                merged.remove(piece)
+            merged.append(combined)
+        return [sorted(s, key=lambda i: self.rank[i])
+                for s in sorted(merged,
+                                key=lambda s: (-len(s),
+                                               min(self.rank[i] for i in s)))]
 
 
-def per_atom_tpsa(mol: Chem.Mol) -> dict[int, float]:
-    """RDKit's per-atom topological polar surface contribution, in A^2.
-
-    Note for anyone extending this: Ertl's scheme places a carbonyl's polar
-    contribution on the OXYGEN, so a carbonyl CARBON scores 0.0. That is why
-    the acyl-centre slot is scored by TPSA for *selection* but would need a
-    different property if you ever wrote it into the rotation angle.
-    """
+def _contributions(function, mol, first: bool = False) -> dict[int, float]:
     try:
-        contributions = rdMolDescriptors._CalcTPSAContribs(mol)
-    except (AttributeError, RuntimeError, ValueError):
-        contributions = ()
-    return {
-        idx: float(contributions[idx])
-        for idx in range(mol.GetNumAtoms())
-        if idx < len(contributions)
-    }
-
-
-def per_atom_logp(mol: Chem.Mol) -> dict[int, float]:
-    """Wildman-Crippen per-atom logP contributions."""
-    try:
-        contributions = rdMolDescriptors._CalcCrippenContribs(mol)
+        values = function(mol)
     except (AttributeError, RuntimeError, ValueError):
         return {}
-    return {idx: float(value[0]) for idx, value in enumerate(contributions)}
+    return {i: float(v[0] if first else v) for i, v in enumerate(values)}
 
 
-def _is_amide_nitrogen(atom: Chem.Atom) -> bool:
-    """N bonded to a C=O or S(=O). Not protonated at pH 7.4, so not basic --
-    letting amides into the q0 role would mix two different chemistries."""
-    for neighbour in atom.GetNeighbors():
-        if neighbour.GetSymbol() not in {"C", "S"}:
-            continue
-        for bond in neighbour.GetBonds():
-            other = bond.GetOtherAtom(neighbour)
-            if (bond.GetBondType() == Chem.BondType.DOUBLE
-                    and other.GetSymbol() == "O"):
-                return True
-    return False
-
-
-def _aromatic_systems(mol: Chem.Mol) -> list[list[int]]:
-    """Fused aromatic ring systems, largest first, deterministically ordered."""
-    rings = [
-        set(ring) for ring in mol.GetRingInfo().AtomRings()
-        if all(mol.GetAtomWithIdx(i).GetIsAromatic() for i in ring)
-    ]
-    systems: list[set[int]] = []
-    for ring in rings:
-        touching = [s for s in systems if s & ring]
-        combined = set(ring)
-        for piece in touching:
-            combined |= piece
-            systems.remove(piece)
-        systems.append(combined)
-
-    ranks = canonical_ranks(mol)
-    return [
-        sorted(system, key=lambda i: ranks[i])
-        for system in sorted(systems,
-                             key=lambda s: (-len(s), min(ranks[i] for i in s)))
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Step 1 of the encoding: which atom goes on which qubit
-# ---------------------------------------------------------------------------
+# ===========================================================================
+#  The ten roles, as a table
+# ===========================================================================
 
 @dataclass(frozen=True)
-class SlotAssignment:
-    """One qubit's chemical role and the atom that filled it, if any."""
-
+class Role:
     qubit: int
-    role: str
-    atom_index: int | None
-    element: str | None
-    angle: float
-
-    def __str__(self) -> str:
-        if self.atom_index is None:
-            return f"q{self.qubit:<2} {self.role:<20} -- absent"
-        return (f"q{self.qubit:<2} {self.role:<20} "
-                f"atom {self.atom_index:>2} = {self.element:<2} "
-                f"theta = {self.angle:.3f}")
+    name: str
+    candidates: Callable[[Molecule], list[int]]   # who may apply
+    score: Callable[[Molecule, int], float]       # who wins
 
 
-def assign_slots(mol: Chem.Mol) -> list[int | None]:
-    """Pick one atom per chemical role, or None where the role is absent.
+ROLES: tuple[Role, ...] = (
+    Role(0, "basic_amine",        Molecule.basic_nitrogens,     Molecule.prefers_sp3),
+    Role(1, "hbond_donor",        Molecule.donor_atoms,         Molecule.polarity),
+    Role(2, "hbond_acceptor",     Molecule.acceptor_atoms,      Molecule.polarity),
+    Role(3, "lipophilic",         Molecule.all_heavy,           Molecule.greasiness),
+    Role(4, "polar",              Molecule.all_heavy,           Molecule.polarity),
+    Role(5, "aromatic_1",         Molecule.largest_ring_system, Molecule.canonical_order),
+    Role(6, "aromatic_2",         Molecule.second_ring_system,  Molecule.canonical_order),
+    Role(7, "halogen",            Molecule.halogens,            Molecule.electronegativity),
+    Role(8, "acyl_centre",        Molecule.acyl_centres,        Molecule.polarity),
+    Role(9, "topological_centre", Molecule.all_heavy,           Molecule.centrality),
+)
 
-    Each rule is a pair (candidates, score); the highest score wins and the
-    canonical rank breaks every tie. An atom is used at most once, so the
-    result is ten distinct atoms exactly as the original backbone has.
+ROLE_NAMES = tuple(role.name for role in ROLES)
 
-    Returns a list of length 10 indexed by QUBIT (the SLOT_NAMES order), even
-    though the slots are filled in FILL_ORDER.
+# Roles claim their atom in THIS order, which is deliberately not the qubit
+# order. Roles 3, 4 and 9 accept any heavy atom, so if they went first they
+# would take everything: the lipophilic slot would swallow diazepam's chlorine
+# and the halogen qubit would sit empty on a molecule that plainly has one.
+# Rare, specific roles get first refusal. Fixing this moved the map from
+# 0.8361 to 0.8453 AUC and halogen occupancy from 15.2 % to 32.1 %.
+FILL_ORDER: tuple[int, ...] = (0, 7, 8, 1, 2, 5, 6, 3, 4, 9)
+
+assert len(ROLES) == N_BACKBONE
+assert sorted(FILL_ORDER) == list(range(N_BACKBONE))
+
+
+# ===========================================================================
+#  Step 1 -- which atom goes on which qubit
+# ===========================================================================
+
+def choose_atoms(m: Molecule) -> list[int | None]:
+    """One atom per role, or None where the molecule has no such atom.
+
+    Returns a list of length 10 indexed by qubit, though it is filled in
+    FILL_ORDER. An atom is used at most once.
     """
-    heavy = heavy_atom_indices(mol)
-    ranks = canonical_ranks(mol)
-    roles = role_tokens(mol)
-    tpsa = per_atom_tpsa(mol)
-    logp = per_atom_logp(mol)
-    systems = _aromatic_systems(mol)
-    distances = Chem.GetDistanceMatrix(mol)
-
+    chosen: list[int | None] = [None] * N_BACKBONE
     taken: set[int] = set()
 
-    def best(candidates, score) -> int | None:
-        free = [i for i in candidates if i not in taken]
+    for qubit in FILL_ORDER:
+        role = ROLES[qubit]
+        free = [i for i in role.candidates(m) if i not in taken]
         if not free:
-            return None
-        chosen = max(free, key=lambda i: (score(i), -ranks[i]))
-        taken.add(chosen)
-        return chosen
+            continue                       # role absent: qubit stays in |0>
+        winner = max(free, key=lambda i: (role.score(m, i), -m.rank[i]))
+        chosen[qubit] = winner
+        taken.add(winner)
 
-    def by_rank(i):
-        return -ranks[i]
-
-    rules = {
-        # Non-aromatic, non-amide nitrogen; sp3 preferred over sp2.
-        "basic_amine": (
-            [i for i in heavy
-             if mol.GetAtomWithIdx(i).GetSymbol() == "N"
-             and not mol.GetAtomWithIdx(i).GetIsAromatic()
-             and not _is_amide_nitrogen(mol.GetAtomWithIdx(i))],
-            lambda i: 1.0 if mol.GetAtomWithIdx(i).GetHybridization()
-            == Chem.HybridizationType.SP3 else 0.0,
-        ),
-        # F > Cl > Br > I, by electronegativity.
-        "halogen": (
-            [i for i in heavy
-             if mol.GetAtomWithIdx(i).GetSymbol() in HALOGENS],
-            lambda i: electronegativity(mol.GetAtomWithIdx(i).GetSymbol()),
-        ),
-        # C or S carrying a double bond to oxygen.
-        "acyl_centre": (
-            [i for i in heavy
-             if mol.GetAtomWithIdx(i).GetSymbol() in {"C", "S"}
-             and any(b.GetBondType() == Chem.BondType.DOUBLE
-                     and b.GetOtherAtom(mol.GetAtomWithIdx(i)).GetSymbol() == "O"
-                     for b in mol.GetAtomWithIdx(i).GetBonds())],
-            lambda i: tpsa.get(i, 0.0),
-        ),
-        "hbond_donor": (
-            [i for i in heavy if "donor" in roles.get(i, set())],
-            lambda i: tpsa.get(i, 0.0),
-        ),
-        "hbond_acceptor": (
-            [i for i in heavy if "acceptor" in roles.get(i, set())],
-            lambda i: tpsa.get(i, 0.0),
-        ),
-        "aromatic_1": (systems[0] if len(systems) > 0 else [], by_rank),
-        "aromatic_2": (systems[1] if len(systems) > 1 else [], by_rank),
-        "lipophilic": (heavy, lambda i: logp.get(i, 0.0)),
-        "polar": (heavy, lambda i: tpsa.get(i, 0.0)),
-        # Lowest eccentricity: the atom whose farthest neighbour is nearest.
-        "topological_centre": (
-            heavy,
-            lambda i: -float(max(distances[i][j] for j in heavy)),
-        ),
-    }
-
-    chosen: dict[str, int | None] = {}
-    for role in FILL_ORDER:
-        candidates, score = rules[role]
-        chosen[role] = best(candidates, score)
-    return [chosen[role] for role in SLOT_NAMES]
+    return chosen
 
 
-def slot_angle(mol: Chem.Mol, atom_index: int | None) -> float:
-    """The published rotation. An absent role leaves its qubit in |0>, which is
+def role_angle(m: Molecule, atom: int | None) -> float:
+    """An absent role gives exactly 0.0, which is the identity rotation --
     a chemical statement ("no halogen here"), not a missing value."""
-    if atom_index is None:
-        return 0.0
-    return ALPHA * electronegativity(
-        mol.GetAtomWithIdx(atom_index).GetSymbol()) ** 2
+    return 0.0 if atom is None else ALPHA * m.electronegativity(atom) ** 2
 
 
-def summary_angles(mol: Chem.Mol, backbone: list[int]) -> tuple[float, float]:
-    """The two aggregate qubits (q10, q11) over every atom without a qubit.
+def summary_angles(m: Molecule, backbone: list[int]) -> tuple[float, float]:
+    """The two aggregate qubits, over every atom that did not get one.
 
-    Chemical channel: size fraction plus heteroatom/charge/donor/acceptor
-    prevalence. Structural channel: internal tail bonds and tail-backbone
-    bonds. Both are squashed into [TAIL_MARGIN, pi - TAIL_MARGIN].
+    q10, chemical:   how much of the molecule is left over, and how polar it is
+    q11, structural: how connected the leftovers are, to each other and to the
+                     backbone
     """
-    heavy = set(heavy_atom_indices(mol))
-    backbone_set = set(backbone) & heavy
-    tail = heavy - backbone_set
+    heavy = set(m.heavy)
+    tail = heavy - (set(backbone) & heavy)
     if not tail:
         return 0.0, 0.0
 
     internal = interface = 0
-    for bond in mol.GetBonds():
+    for bond in m.mol.GetBonds():
         left, right = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
         if left in tail and right in tail:
             internal += 1
-        elif (left in tail and right in backbone_set) or (
-                right in tail and left in backbone_set):
+        elif (left in tail) != (right in tail) and (left in heavy and right in heavy):
             interface += 1
 
-    roles = role_tokens(mol)
-    role_fraction_mean = sum(
-        sum(role in roles.get(idx, set()) for idx in tail) / len(tail)
-        for role in ("heteroatom", "charged", "donor", "acceptor")
-    ) / 4.0
-    size_fraction = len(tail) / max(1, len(heavy))
+    def fraction_with(role: str) -> float:
+        if role == "charged":
+            hits = sum(m.atom(i).GetFormalCharge() != 0 for i in tail)
+        elif role == "heteroatom":
+            hits = sum(m.atom(i).GetAtomicNum() != 6 for i in tail)
+        elif role == "donor":
+            hits = sum(i in m.donors for i in tail)
+        else:
+            hits = sum(i in m.acceptors for i in tail)
+        return hits / len(tail)
 
-    chemical = 0.25 * size_fraction + 0.75 * role_fraction_mean
+    chemistry = sum(fraction_with(r) for r in
+                    ("heteroatom", "charged", "donor", "acceptor")) / 4.0
+    chemical = 0.25 * (len(tail) / len(heavy)) + 0.75 * chemistry
     structural = 0.5 * (min(internal / len(tail), 1.0)
                         + min(interface / len(tail), 1.0))
 
-    def to_angle(value: float) -> float:
-        return TAIL_MARGIN + value * (pi - 2.0 * TAIL_MARGIN)
-
-    return to_angle(chemical), to_angle(structural)
+    squash = lambda v: TAIL_MARGIN + v * (pi - 2.0 * TAIL_MARGIN)
+    return squash(chemical), squash(structural)
 
 
-# ---------------------------------------------------------------------------
-# Step 2: the circuit. Exact state-vector simulation, little-endian (Qiskit).
-# ---------------------------------------------------------------------------
+# ===========================================================================
+#  Step 2 -- the circuit. Exact simulation, little-endian (Qiskit convention).
+# ===========================================================================
 
-def _apply_ry(state: np.ndarray, theta: float, qubit: int) -> None:
-    indices = np.arange(state.size)
-    zero = indices[(indices & (1 << qubit)) == 0]
+def _ry(state: np.ndarray, theta: float, qubit: int) -> None:
+    index = np.arange(state.size)
+    zero = index[(index & (1 << qubit)) == 0]
     one = zero | (1 << qubit)
     a0, a1 = state[zero].copy(), state[one].copy()
-    cosine, sine = np.cos(theta / 2.0), np.sin(theta / 2.0)
-    state[zero] = cosine * a0 - sine * a1
-    state[one] = sine * a0 + cosine * a1
+    c, s = np.cos(theta / 2.0), np.sin(theta / 2.0)
+    state[zero], state[one] = c * a0 - s * a1, s * a0 + c * a1
 
 
-def _apply_rxx(state: np.ndarray, theta: float, q1: int, q2: int) -> None:
-    indices = np.arange(state.size)
-    partner = indices ^ (1 << q1) ^ (1 << q2)
+def _rxx(state: np.ndarray, theta: float, p: int, q: int) -> None:
+    partner = np.arange(state.size) ^ (1 << p) ^ (1 << q)
     state[:] = (np.cos(theta / 2.0) * state
                 - 1j * np.sin(theta / 2.0) * state[partner])
 
 
-def pse_statevector(mol: Chem.Mol):
-    """Evolve |0...0> through the role-aligned circuit.
-
-    Returns (state, slots, summary_angles, gates).
+def build_state(m: Molecule, chosen: list[int | None]):
+    """Evolve |0...0> through the circuit. Returns (state, angles, gates).
 
     Three stages:
-
-      1. Ry(0.1 * chi^2) on each filled role qubit. Absent role -> no gate.
-      2. Rxx(1 / (1 + d)) between EVERY PAIR of filled roles, where d is the
-         graph distance between their atoms. Note the difference from the
-         original map, which emits a gate only where a BOND joins two backbone
-         atoms: a scattered backbone there starves the entangling layer, while
-         here every pair always couples. Two bonded roles get d = 1 -> theta =
-         0.5, exactly the single-bond angle of the original, so the two
-         encodings agree where they overlap.
+      1. Ry(0.1 * chi^2) on each filled role qubit.
+      2. Rxx(1 / (1 + d)) between EVERY PAIR of filled roles, d = graph
+         distance. The original map emits a gate only where a BOND joins two
+         backbone atoms, so a scattered backbone starves its entangling layer;
+         here every pair always couples. Two bonded roles get d = 1 -> 0.5,
+         exactly the original's single-bond angle, so the two agree where they
+         overlap.
       3. Ry on the two summary qubits.
     """
-    assignment = assign_slots(mol)
-    distances = Chem.GetDistanceMatrix(mol)
-
     state = np.zeros(1 << N_QUBITS, dtype=np.complex128)
     state[0] = 1.0
 
-    slots: list[SlotAssignment] = []
-    for qubit, atom_index in enumerate(assignment):
-        angle = slot_angle(mol, atom_index)
+    angles = [role_angle(m, atom) for atom in chosen]
+    for qubit, angle in enumerate(angles):
         if angle:
-            _apply_ry(state, angle, qubit)
-        slots.append(SlotAssignment(
-            qubit=qubit,
-            role=SLOT_NAMES[qubit],
-            atom_index=atom_index,
-            element=None if atom_index is None
-            else mol.GetAtomWithIdx(atom_index).GetSymbol(),
-            angle=angle,
-        ))
+            _ry(state, angle, qubit)
 
     gates: list[tuple[int, int, float]] = []
     for left in range(N_BACKBONE):
         for right in range(left + 1, N_BACKBONE):
-            a, b = assignment[left], assignment[right]
+            a, b = chosen[left], chosen[right]
             if a is None or b is None:
                 continue
-            theta = 1.0 / (1.0 + float(distances[a][b]))
-            _apply_rxx(state, theta, left, right)
+            theta = 1.0 / (1.0 + float(m.distance[a][b]))
+            _rxx(state, theta, left, right)
             gates.append((left, right, theta))
 
-    backbone = [i for i in assignment if i is not None]
-    tails = summary_angles(mol, backbone)
-    for offset, angle in enumerate(tails):
+    summary = summary_angles(m, [i for i in chosen if i is not None])
+    for offset, angle in enumerate(summary):
         if angle:
-            _apply_ry(state, angle, N_BACKBONE + offset)
+            _ry(state, angle, N_BACKBONE + offset)
 
-    return state, slots, tails, gates
+    return state, angles, summary, gates
 
 
-# ---------------------------------------------------------------------------
-# Step 3: the readout
-# ---------------------------------------------------------------------------
+# ===========================================================================
+#  Step 3 -- the readout
+# ===========================================================================
 
 PAIRS = [(i, j) for i in range(N_QUBITS) for j in range(i + 1, N_QUBITS)]
 
 
-def pauli_z_moments(state: np.ndarray) -> np.ndarray:
-    """12 <Z_i> and 66 <Z_i Z_j>, in that order: 78 features."""
+def read_out(state: np.ndarray) -> np.ndarray:
+    """12 <Z_i> then 66 <Z_i Z_j>: 78 features."""
     probability = np.abs(state) ** 2
-    probability = probability / probability.sum()
+    probability /= probability.sum()
     basis = np.arange(1 << N_QUBITS)
-    single = np.column_stack(
-        [1 - 2 * ((basis >> q) & 1) for q in range(N_QUBITS)])
+    single = np.column_stack([1 - 2 * ((basis >> q) & 1) for q in range(N_QUBITS)])
     double = np.column_stack(
         [1 - 2 * (((basis >> i) ^ (basis >> j)) & 1) for i, j in PAIRS])
     return np.concatenate((probability @ single, probability @ double))
 
 
+# ===========================================================================
+#  Entry points
+# ===========================================================================
+
 @dataclass(frozen=True)
-class PSEResult:
-    features: np.ndarray                     # (78,) the readout
-    slots: list[SlotAssignment]              # what sits on q0..q9
-    summary: tuple[float, float]             # the q10, q11 angles
-    gates: list[tuple[int, int, float]]      # (qubit, qubit, theta)
-    parameters: np.ndarray                   # (57,) the circuit's whole input
-    filled_roles: int
+class Slot:
+    qubit: int
+    role: str
+    atom: int | None
+    element: str | None
+    angle: float
+
+    def __str__(self) -> str:
+        if self.atom is None:
+            return f"q{self.qubit:<2} {self.role:<20} -- absent"
+        return (f"q{self.qubit:<2} {self.role:<20} atom {self.atom:>2} = "
+                f"{self.element:<2} theta = {self.angle:.3f}")
+
+
+@dataclass(frozen=True)
+class Encoding:
+    features: np.ndarray                   # (78,) the readout
+    parameters: np.ndarray                 # (57,) the circuit's whole input
+    slots: list[Slot]
+    summary: tuple[float, float]
+    gates: list[tuple[int, int, float]]
+
+    @property
+    def filled_roles(self) -> int:
+        return sum(1 for s in self.slots if s.atom is not None)
 
     def describe(self) -> str:
-        lines = [str(slot) for slot in self.slots]
-        lines.append(f"q10 summary (chemical)   theta = {self.summary[0]:.3f}")
-        lines.append(f"q11 summary (structural) theta = {self.summary[1]:.3f}")
-        lines.append(f"{self.filled_roles}/10 roles filled, "
-                     f"{len(self.gates)} Rxx gates emitted")
+        lines = [str(s) for s in self.slots]
+        lines += [f"q10 summary (chemical)   theta = {self.summary[0]:.3f}",
+                  f"q11 summary (structural) theta = {self.summary[1]:.3f}",
+                  f"{self.filled_roles}/10 roles filled, "
+                  f"{len(self.gates)} Rxx gates emitted"]
         return "\n".join(lines)
 
 
-def gate_parameters(slots, summary, gates) -> np.ndarray:
-    """The 57 numbers the circuit loads, and the only thing it ever sees:
-    10 role angles, 45 pairwise couplings, 2 summary angles.
-
-    Handing these straight to a classical model, with the circuit deleted, is
-    the control that decides whether the evolution adds anything. In the paper
-    it does not: 0.8949 for the parameters against 0.8453 for the circuit.
-    """
-    angles = np.array([slot.angle for slot in slots], dtype=float)
-    coupling = {(i, j): theta for i, j, theta in gates}
-    pairs = np.array(
-        [coupling.get((i, j), 0.0)
-         for i in range(N_BACKBONE) for j in range(i + 1, N_BACKBONE)],
-        dtype=float)
-    return np.concatenate((angles, pairs, np.asarray(summary, dtype=float)))
+def encode(smiles: str) -> np.ndarray:
+    """SMILES -> 78 features. This is the whole interface most callers need."""
+    return pse_embed(smiles).features
 
 
-def pse_embed(smiles: str) -> PSEResult:
-    """Encode one SMILES. Raises ValueError if RDKit cannot parse it."""
+def pse_embed(smiles: str) -> Encoding:
+    """SMILES -> everything: features, gate parameters, and what went where."""
     mol = Chem.MolFromSmiles(str(smiles))
     if mol is None:
         raise ValueError(f"RDKit could not parse {smiles!r}")
 
-    state, slots, summary, gates = pse_statevector(mol)
-    return PSEResult(
-        features=pauli_z_moments(state),
-        slots=slots,
+    m = Molecule(mol)
+    chosen = choose_atoms(m)
+    state, angles, summary, gates = build_state(m, chosen)
+
+    # The 57 numbers the circuit loads, and the only thing it ever sees:
+    # 10 role angles, 45 pairwise couplings, 2 summary angles. Handing these
+    # straight to a classical model, circuit deleted, is the control that
+    # decides whether the evolution adds anything. It does not: 0.8949 for the
+    # parameters against 0.8453 for the circuit.
+    coupling = {(i, j): theta for i, j, theta in gates}
+    parameters = np.concatenate((
+        np.array(angles, dtype=float),
+        np.array([coupling.get((i, j), 0.0) for i, j in
+                  ((a, b) for a in range(N_BACKBONE)
+                   for b in range(a + 1, N_BACKBONE))], dtype=float),
+        np.array(summary, dtype=float),
+    ))
+
+    return Encoding(
+        features=read_out(state),
+        parameters=parameters,
+        slots=[Slot(qubit=role.qubit, role=role.name, atom=chosen[role.qubit],
+                    element=None if chosen[role.qubit] is None
+                    else m.symbol(chosen[role.qubit]),
+                    angle=angles[role.qubit]) for role in ROLES],
         summary=summary,
         gates=gates,
-        parameters=gate_parameters(slots, summary, gates),
-        filled_roles=sum(1 for s in slots if s.atom_index is not None),
     )
 
 
-# ---------------------------------------------------------------------------
-# Demonstration and self-test
-# ---------------------------------------------------------------------------
+# ===========================================================================
+#  Demonstration and self-test
+# ===========================================================================
 
-def _renumbered(smiles: str, seed: int) -> str:
-    """Re-write a SMILES with its atoms in a different order. Same molecule."""
-    mol = Chem.MolFromSmiles(smiles)
-    order = list(range(mol.GetNumAtoms()))
-    np.random.default_rng(seed).shuffle(order)
-    return Chem.MolToSmiles(Chem.RenumberAtoms(mol, [int(i) for i in order]),
-                            canonical=False)
-
-
-def _self_test() -> None:
-    """The property the whole design exists for: the encoding is a function of
-    the molecule, not of the file it was written in."""
-    print("\nSELF-TEST -- permutation invariance")
-    print("-" * 68)
-    worst = 0.0
-    for name, smiles in _DEMO.items():
-        reference = pse_embed(smiles).features
-        deviations = [
-            float(np.abs(pse_embed(_renumbered(smiles, seed)).features
-                         - reference).max())
-            for seed in range(12)
-        ]
-        worst = max(worst, max(deviations))
-        print(f"  {name:<14} 12 renumberings, max |difference| = "
-              f"{max(deviations):.2e}")
-    assert worst < 1e-12, f"NOT INVARIANT: {worst}"
-    note = ("exactly zero" if worst == 0.0
-            else "floating-point noise, not a representational difference")
-    print(f"\n  worst case over all molecules: {worst:.2e}  ({note})")
-    print("  PASS -- renumbering the atoms does not change the features.")
-    print("\n  For contrast, the map this replaces changes 31.3 % of its")
-    print("  predicted classes under exactly this test.")
-
-
-_DEMO = {
+DEMO = {
     "propranolol": "CC(C)NCC(O)COc1cccc2ccccc12",
     "diazepam":    "CN1c2ccc(Cl)cc2C(=NCC1=O)c1ccccc1",
     "caffeine":    "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
     "aspirin":     "CC(=O)Oc1ccccc1C(=O)O",
 }
 
+
+def trace(smiles: str) -> None:
+    """Show the ten roles claiming their atoms, in the order they claim them."""
+    m = Molecule(Chem.MolFromSmiles(smiles))
+    print(f"{'#':<3}{'role (qubit)':<28}{'free':<7}{'winner'}")
+    print("-" * 64)
+    taken: set[int] = set()
+    for step, qubit in enumerate(FILL_ORDER, start=1):
+        role = ROLES[qubit]
+        free = [i for i in role.candidates(m) if i not in taken]
+        label = f"{role.name} (q{qubit})"
+        if not free:
+            print(f"{step:<3}{label:<28}{0:<7}-- ABSENT")
+            continue
+        winner = max(free, key=lambda i: (role.score(m, i), -m.rank[i]))
+        taken.add(winner)
+        print(f"{step:<3}{label:<28}{len(free):<7}{m.symbol(winner)}{winner}")
+
+
+def self_test() -> None:
+    """The property the whole design exists for."""
+    print("\nSELF-TEST -- permutation invariance")
+    print("-" * 64)
+    worst = 0.0
+    for name, smiles in DEMO.items():
+        reference = encode(smiles)
+        mol = Chem.MolFromSmiles(smiles)
+        for seed in range(12):
+            order = list(range(mol.GetNumAtoms()))
+            np.random.default_rng(seed).shuffle(order)
+            rewritten = Chem.MolToSmiles(
+                Chem.RenumberAtoms(mol, [int(i) for i in order]), canonical=False)
+            worst = max(worst, float(np.abs(encode(rewritten) - reference).max()))
+        print(f"  {name:<14} 12 renumberings  max |difference| = {worst:.2e}")
+    assert worst < 1e-12, f"NOT INVARIANT: {worst}"
+    print(f"\n  PASS -- worst case {worst:.2e}. Renumbering the atoms does not")
+    print("  change the features. The map this replaces changes 31.3 % of its")
+    print("  predicted classes under exactly this test.")
+
+
 if __name__ == "__main__":
-    print("Pharmacophore Slot Embedding -- 12 qubits, each one a chemical role")
-    print("=" * 68)
-    for name, smiles in _DEMO.items():
-        result = pse_embed(smiles)
+    print("Pharmacophore Slot Embedding -- each qubit is a chemical role")
+    print("=" * 64)
+    for name, smiles in DEMO.items():
         print(f"\n{name}   {smiles}")
-        print("-" * 68)
-        print(result.describe())
-        print(f"features {result.features.shape}, "
-              f"gate parameters {result.parameters.shape}")
-    _self_test()
+        print("-" * 64)
+        print(pse_embed(smiles).describe())
+
+    print(f"\n\nHow the roles claim their atoms -- diazepam")
+    print("=" * 64)
+    trace(DEMO["diazepam"])
+    self_test()
