@@ -19,7 +19,12 @@ than left to a default.
 
 WHAT IT REPRODUCES
 ------------------
-Four arms, and the comparison between them is the paper's central result.
+By default one arm: the method, scored exactly as published.
+
+    PSE circuit, 78 Pauli moments  + SVM   0.8453 +/- 0.0041
+
+`--arms` adds the other three. The comparison between them is the paper's
+central result, and a score on its own cannot stand in for it:
 
     PSE circuit, 78 Pauli moments  + SVM   0.8453 +/- 0.0041
     PSE circuit, 78 Pauli moments  + RF    0.8802 +/- 0.0042
@@ -105,6 +110,11 @@ N_FOLDS = 5
 SVM_C = 10.0
 RF_TREES = 500
 RF_SEED = 0
+
+# Running one arm answers "what does our encoding score". Running it next to
+# maccs_rf answers "is that any good", which is a different question and the
+# one a reader actually has. See the note printed at the end of a one-arm run.
+DEFAULT_ARM = "pse_svm"
 
 EXPECTED = {
     "pse_svm":      ("PSE circuit, 78 moments + SVM",          0.8453, 0.0041),
@@ -257,8 +267,12 @@ def main(argv=None) -> int:
     parser.add_argument("--limit", type=int, default=None,
                         help="use only the first N molecules (a quick look; "
                              "the published numbers need all of them)")
-    parser.add_argument("--arms", nargs="+", default=list(EXPECTED),
-                        choices=list(EXPECTED))
+    parser.add_argument("--arms", nargs="+", default=[DEFAULT_ARM],
+                        choices=list(EXPECTED),
+                        help=f"default: {DEFAULT_ARM}, the method scored "
+                             "exactly as published. Add maccs_rf for the "
+                             "classical baseline, pse_param_rf for the "
+                             "control, or pass all four.")
     args = parser.parse_args(argv)
 
     RDLogger.DisableLog("rdApp.*")
@@ -323,6 +337,12 @@ def main(argv=None) -> int:
         print("  difference of the two seed-averaged means printed here. The")
         print("  two estimate the same quantity and are not interchangeable;")
         print("  the paired version is the one with a confidence interval.")
+
+    if len(args.arms) == 1:
+        other = "maccs_rf" if args.arms[0] != "maccs_rf" else DEFAULT_ARM
+        print(f"\nOne arm on its own does not say whether {mean:.4f} is good. "
+              f"For the comparison:\n      --arms {args.arms[0]} {other}"
+              "          (or pass all four)")
 
     if args.limit:
         print(f"\nNOTE: --limit {args.limit} was used, so these are NOT the "

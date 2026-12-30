@@ -665,10 +665,20 @@ python pse_evaluate.py --csv data/processed/BBBP_clean_full.csv \
                        --order-csv data/processed/BBBP_clean_audit.csv
 ```
 
-Reproduces four arms end to end — the circuit with an SVM and with a forest, the 57
-gate parameters with the circuit deleted, and MACCS — and prints each against the
-published value. Takes a few minutes; `--limit 300` gives a quick look (a seeded
-random sample) that is explicitly *not* the published number.
+Reproduces the method end to end and prints it against the published value:
+`PSE circuit, 78 moments + SVM  0.8453 ± 0.0041`. Takes about a minute;
+`--limit 300` gives a quick look (a seeded random sample) that is explicitly *not*
+the published number.
+
+`--arms` adds the other three — the circuit with a forest, the 57 gate parameters
+with the circuit deleted, and MACCS — and that comparison is the paper's actual
+result. A lone 0.8453 does not say whether 0.8453 is any good, which is the
+criticism §4 makes of the original work, so the script says as much after a
+one-arm run:
+
+```bash
+python pse_evaluate.py --csv ... --order-csv ... --arms pse_svm maccs_rf
+```
 
 **`--order-csv` is not optional if you want the published figures.**
 `StratifiedGroupKFold(shuffle=True)` walks the groups in the order it meets them, so
