@@ -140,8 +140,15 @@ class Molecule:
             Chem.HybridizationType.SP3 else 0.0
 
     def electronegativity(self, i: int) -> float:
-        """Pauling value, or raise. The original circuit used a silent default
-        of 1.0, which handed bromine and iodine roughly carbon's angle."""
+        """Pauling value, or raise.
+
+        The map this replaces carries ten elements (H, Li, Be, B, C, N, O, F,
+        S, Cl) and defaults the rest to chi = 1.0, so bromine, iodine and
+        phosphorus all rotate by 0.1 * 1.0^2 = 0.1 rad. Carbon rotates by
+        0.65 and an empty qubit by 0.0, so the default puts a heavy halogen
+        nearer "no atom here" than "an atom". Raising is the honest option:
+        add the element.
+        """
         symbol = self.symbol(i)
         try:
             return PAULING[symbol]
