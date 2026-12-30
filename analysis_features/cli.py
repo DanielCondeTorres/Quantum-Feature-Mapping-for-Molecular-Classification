@@ -81,6 +81,15 @@ def _pse_control(args: argparse.Namespace) -> None:
     figure()
 
 
+def _method_comparison(args: argparse.Namespace) -> None:
+    from .method_comparison import run
+    from .method_comparison_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _pse_quantum(args: argparse.Namespace) -> None:
     from .pse_quantum import run
     from .pse_quantum_figure import figure
@@ -370,6 +379,14 @@ def build_parser() -> argparse.ArgumentParser:
     psectl.add_argument("--figure-only", action="store_true",
                         help="redraw Figure 15 from the cached CSV")
     psectl.set_defaults(func=_pse_control)
+
+    methods = subparsers.add_parser(
+        "method-comparison",
+        help="paired tests: PSE against the original atom-order map",
+    )
+    methods.add_argument("--figure-only", action="store_true",
+                         help="redraw Figure 19 from the cached CSVs")
+    methods.set_defaults(func=_method_comparison)
 
     pseq = subparsers.add_parser(
         "pse-quantum",

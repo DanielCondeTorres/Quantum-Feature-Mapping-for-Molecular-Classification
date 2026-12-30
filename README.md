@@ -518,6 +518,48 @@ features predict heavy-atom count with R² = 0.54 (canonical) / 0.62 (CBE). Real
 inside narrow size bands (0.63 → 0.89 from the 13–17 band to the 28–34 band), so size is not the
 whole story, but it is a large part of it.
 
+### 4.10 Do PSE and the original map classify differently?
+
+The narrow question, with nothing else varying: the published 10+2 map (atoms in the order the
+SMILES string lists them) against PSE (each qubit a chemical role). Same 1955 molecules, same
+scaffold-grouped folds, same SVM (C = 10), same 78-moment readout.
+
+![Figure 19 — where PSE and the original map disagree](results/paper/fig19_method_comparison.png)
+
+The original is two different things, so there are two baselines. Applied to **canonical** SMILES its
+atom order is a function of the molecule. Applied to the SMILES **as deposited** it partly measures
+the file: the row index alone separates the classes, which is why the paper reports that arm as a leak.
+
+| PSE against | alone right (PSE / original) | McNemar p, fold seed 42 | below 0.05 over 5 seeds | Δ AUC, 95 % interval resampling scaffolds |
+|---|---:|---:|---:|---|
+| original, **canonical** order | 177 / 120 | 0.0011 | **5 of 5** | **+0.037** [+0.003, +0.069], p = 0.032 |
+| original, **deposited** order (leak) | 135 / 164 | 0.1052 | 2 of 5 | −0.047 [−0.085, −0.008], p = 0.016 |
+
+Accuracy at the SVM's own threshold is 0.850 for PSE against 0.821 for the canonical original.
+
+**Read it this way.** Against the leak-free baseline PSE classifies differently and better. Against the
+original as deposited, PSE is *worse*, and that is the leak, not a property of the molecules: a score
+that depends on how the file was sorted is a score for the file. The defensible claim is the first row.
+
+**The tests.** *McNemar, exact*, because the molecules are the same students sitting two exams: only
+the molecules one method gets right and the other wrong carry information, and it assumes nothing about
+the shape of any distribution. *A paired bootstrap of the AUC difference that resamples whole scaffolds*,
+because molecules of one scaffold are alike and drawing them as if independent narrows the interval. Resampling
+molecules instead, as the rest of this study does, gives [+0.011, +0.063] for the first row: the
+interval the scaffold-aware version adds is the cost of that assumption, and it moves the lower
+end from +0.011 to +0.003.
+
+**What it does not show.** McNemar here also treats molecules as independent, so its p-value is somewhat
+optimistic for the same reason. The five fold seeds reuse the same molecules, so their p-values are five
+looks at one sample and are not combined. The AUC p-values are Monte Carlo (5000 resamples); a value near
+0.03 moves in the second decimal between runs. Accuracy is a weak metric on a 76 % majority class, which
+is why the AUC difference sits beside it and not behind it.
+
+The Bland–Altman panels are descriptive. The two SVMs share `C` and the kernel width, so their decision
+scores share a scale; they are margins, not calibrated probabilities. PSE scores molecules about 0.1
+higher on average (the bias line), but the 95 % limits sit near ±1.9 on scores that mostly span −2 to 2:
+the two maps disagree by a lot on individual molecules even where they agree on the total.
+
 ---
 
 ## 5. Limitations, stated plainly
@@ -627,12 +669,17 @@ python -m analysis_features role-angles
 ```
 
 ```bash
+# do PSE and the original map classify differently?  (Figure 19)
+python -m analysis_features method-comparison
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 306 tests
+# 319 tests
 pytest tests/ -q
 ```
 
@@ -791,6 +838,7 @@ appears as a table regardless, so no cut to the figure budget removes a number.
 | `fig16_pse_quantum.png` | richer readouts: 300 Pauli moments and the fidelity kernel |
 | `fig17_learning_curves.png` | AUC against training-set size, and the gap that never closes |
 | `fig18_role_angles.png` | per-role rotation angles against the published Pauling rule |
+| `fig19_method_comparison.png` | where PSE and the original map disagree, molecule by molecule |
 
 ---
 
@@ -813,6 +861,7 @@ analysis_features/        cleaning, encodings, experiments, figures
   learning_curves.py      AUC against training-set size, every arm on shared draws
   role_angles.py          per-role rotation angles and their fixed scaling
   role_angle_benchmark.py the per-role angle against the published rule
+  method_comparison.py    McNemar and scaffold bootstrap: PSE against the original map
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
@@ -820,6 +869,7 @@ analysis_features/        cleaning, encodings, experiments, figures
   pse_quantum_figure.py   Figure 16
   learning_curves_figure.py    Figure 17
   role_angle_figure.py    Figure 18
+  method_comparison_figure.py  Figure 19
 pse_standalone.py         the PSE encoding in one shareable file
 pse_evaluate.py           the evaluation protocol in one shareable file
 data/processed/           cleaned CSVs, audit trail, stage log
@@ -833,7 +883,7 @@ paper/                    the manuscript in IEEE conference format
 docs/PAPER_DRAFT.md       the long-form draft the manuscript is cut from
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    306 tests
+tests/                    319 tests
 ```
 
 ---
