@@ -143,8 +143,17 @@ class ArmResult:
 def load_frame(clean_csv: Path = CLEAN_CSV, audit_csv: Path = AUDIT_CSV) -> pd.DataFrame:
     """Included molecules with their source string, sorted by source row.
 
-    Sorting by ``source_num`` is only for reproducible reporting; folds are
-    grouped by scaffold, so row order does not enter the classifier.
+    Sorting by ``source_num`` is load-bearing, not cosmetic.
+    ``StratifiedGroupKFold(shuffle=True)`` walks the groups in the order it
+    meets them, so the same molecules in a different row order are assigned to
+    different folds. Grouping by scaffold guarantees that no scaffold spans a
+    split; it does not make the split independent of row order.
+
+    Measured on the 57-parameter control with a random forest: these rows give
+    0.8949 +/- 0.0037, and the same molecules in ``mol_id`` (content-hash)
+    order give 0.8943 +/- 0.0035. The difference is far below the seed-to-seed
+    spread and no conclusion turns on it, but it is not zero, so every arm must
+    be built from this frame rather than from a differently ordered one.
     """
     clean = pd.read_csv(clean_csv)
     audit = pd.read_csv(audit_csv)

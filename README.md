@@ -641,7 +641,66 @@ written beside it as `.csv`.
 
 ---
 
-## 8. The paper
+## 8. Two standalone files, for sharing
+
+`analysis_features/` is a package: handing one module to a colleague will not run,
+because it imports from four others. These two files are self-contained, and between
+them they take you from a SMILES string to the paper's AUC with nothing but a
+`pip install`.
+
+| file | needs | what it does |
+|---|---|---|
+| [`pse_standalone.py`](pse_standalone.py) | `numpy rdkit` | the PSE encoding: SMILES to 78 features |
+| [`pse_evaluate.py`](pse_evaluate.py) | `+ scikit-learn pandas` | the evaluation protocol: features to AUC |
+
+```bash
+python pse_standalone.py
+```
+
+Encodes four drugs, prints them role by role, then measures the invariance property
+over 12 random renumberings each and reports `0.00e+00`.
+
+```bash
+python pse_evaluate.py --csv data/processed/BBBP_clean_full.csv \
+                       --order-csv data/processed/BBBP_clean_audit.csv
+```
+
+Reproduces four arms end to end — the circuit with an SVM and with a forest, the 57
+gate parameters with the circuit deleted, and MACCS — and prints each against the
+published value. Takes a few minutes; `--limit 300` gives a quick look (a seeded
+random sample) that is explicitly *not* the published number.
+
+**`--order-csv` is not optional if you want the published figures.**
+`StratifiedGroupKFold(shuffle=True)` walks the groups in the order it meets them, so
+the same molecules in a different row order land in different folds. The paper's rows
+are in the order of the original MoleculeNet table, which lives in the audit CSV;
+`BBBP_clean_full.csv` is sorted by `mol_id`, a content hash. Reading it as it stands
+gives 0.8943 ± 0.0035 for the 57-parameter control against the published 0.8949 ±
+0.0037 — equally valid, but not the same number. Without the flag the script says so
+instead of printing a figure that cannot match.
+
+**Why two files and not one.** An AUC is not a property of an encoding. It is a
+property of the encoding, the dataset, the splitting rule and the classifier
+together, and three of those four live in `pse_evaluate.py`. Give the same 78
+features a random split instead of a scaffold-grouped one and the number moves by
+more than every effect this paper reports, because near-duplicate molecules land on
+both sides and the model is scored on compounds it has effectively already seen.
+Keeping the protocol in its own file, written out rather than left to a default, is
+the point rather than an inconvenience.
+
+`pse_standalone.py` was checked against the package implementation on 400 molecules
+drawn at random from the curated set: identical slot assignments, and maximum
+absolute difference exactly `0.0` for both the 78 features and the 57 parameters.
+
+One behavioural difference from the original circuit is deliberate. The
+electronegativity table **raises** on an unknown element instead of silently
+returning 1.0. BBBP contains boron, bromine, iodine and phosphorus, and the original
+table covered only boron, so those four were being encoded with roughly carbon's
+angle without any warning.
+
+---
+
+## 9. The paper
 
 The manuscript lives in [`paper/`](paper/) in IEEE conference format, ready for
 submission. It is built from the figures in `results/paper/` directly, so a figure can
@@ -700,7 +759,7 @@ appears as a table regardless, so no cut to the figure budget removes a number.
 
 ---
 
-## 9. Figure index
+## 10. Figure index
 
 | file | what it shows |
 |---|---|
@@ -725,7 +784,7 @@ appears as a table regardless, so no cut to the figure budget removes a number.
 
 ---
 
-## 10. Repository map
+## 11. Repository map
 
 ```
 analysis_features/        cleaning, encodings, experiments, figures
@@ -751,6 +810,8 @@ analysis_features/        cleaning, encodings, experiments, figures
   pse_quantum_figure.py   Figure 16
   learning_curves_figure.py    Figure 17
   role_angle_figure.py    Figure 18
+pse_standalone.py         the PSE encoding in one shareable file
+pse_evaluate.py           the evaluation protocol in one shareable file
 data/processed/           cleaned CSVs, audit trail, stage log
 results/paper/            every figure and table in this README
 paper/                    the manuscript in IEEE conference format
@@ -767,7 +828,7 @@ tests/                    306 tests
 
 ---
 
-## 11. License
+## 12. License
 
 MIT, see [`LICENSE`](LICENSE). BBBP is from MoleculeNet (Wu et al., 2018), originally
 Martins et al., 2012.
