@@ -1,0 +1,19 @@
+order,variant,block,auc_mean,auc_sd
+canonical,notebook,full 78,0.7491,0.0080
+canonical,notebook,backbone 55,0.7346,0.0092
+canonical,notebook,summary 23,0.6299,0.0076
+canonical,paper,full 78,0.7496,0.0088
+canonical,paper,backbone 55,0.7339,0.0092
+canonical,paper,summary 23,0.6310,0.0076
+canonical,global,full 78,0.8009,0.0104
+canonical,global,backbone 55,0.7444,0.0137
+canonical,global,summary 23,0.7845,0.0079
+source,notebook,full 78,0.8544,0.0061
+source,notebook,backbone 55,0.8473,0.0052
+source,notebook,summary 23,0.7203,0.0098
+source,paper,full 78,0.8584,0.0070
+source,paper,backbone 55,0.8513,0.0056
+source,paper,summary 23,0.7248,0.0091
+source,global,full 78,0.8893,0.0065
+source,global,backbone 55,0.8508,0.0083
+source,global,summary 23,0.8940,0.0045

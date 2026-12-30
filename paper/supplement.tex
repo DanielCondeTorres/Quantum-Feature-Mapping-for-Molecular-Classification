@@ -54,6 +54,46 @@ The five figures that do carry the argument --- the circuit, Control~1, the
 alignment problem and its fix, Control~3, and the learning curves --- are in
 the paper itself.
 
+
+\section*{The baseline as the authors built it}
+
+This is the one table here that is not a restatement of the main text. The
+canonical and deposited-order arms of the paper keep the authors' atom selection
+but use a chemical/structural summary tail. The rows below run the same
+selection with the authors' own circuit (even/odd $\chi$-sum tail, backbone--tail
+bonds driving both summary qubits, ten-element electronegativity table), with the
+same tail but the extended Pauling table (``paper tail''), and with the summary
+tail used in the paper. AUC, 1955 molecules, scaffold-grouped 5-fold, five fold
+seeds, SVM $C = 10$, 78 Pauli moments.
+
+\begin{table}[h]
+\caption{Out-of-fold AUC (mean $\pm$ s.d. over fold seeds) of the original
+atom selection under three tails, with the two blocks of the readout.
+\emph{Authors' circuit} is the notebook's circuit simulated exactly.}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+atom order & tail & full (78) & backbone (55) & summary (23) \\
+\midrule
+canonical & authors' circuit & $0.7491 \pm 0.0080$ & 0.7346 & 0.6299 \\
+canonical & paper tail       & $0.7496 \pm 0.0088$ & 0.7339 & 0.6310 \\
+canonical & summary (paper)  & $0.8009 \pm 0.0104$ & 0.7444 & 0.7845 \\
+deposited & authors' circuit & $0.8544 \pm 0.0061$ & 0.8473 & 0.7203 \\
+deposited & paper tail       & $0.8584 \pm 0.0070$ & 0.8513 & 0.7248 \\
+deposited & summary (paper)  & $0.8893 \pm 0.0065$ & 0.8508 & 0.8940 \\
+\midrule
+PSE       & roles            & $0.8453 \pm 0.0041$ & 0.8281 & 0.8211 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The deposited-order rows carry the leak described in the main text and are not
+results. On the leak-free canonical order, PSE exceeds the authors' circuit by
+$0.8453 - 0.7491 = 0.096$ AUC, against $0.037$ for the summary tail used in the
+paper. Reproduce with \texttt{python -m analysis\_features faithful-original}.
+
 \input{supplementary-figures}
 
 \end{document}

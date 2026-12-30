@@ -70,16 +70,30 @@ permeable?**
 
 Twelve qubits. Ten carry one heavy atom each; two summarise all remaining heavy atoms.
 
-| gate | original 10+2 map | PSE | changed? |
+| gate | original 10+2 map (the authors' notebook) | PSE | changed? |
 |---|---|---|:---:|
 | which atom lands on qubit *k* | the *k*-th atom in the file | the atom playing chemical role *k* | **yes** |
-| single-qubit rotation `Ry(θ)` | θ = 0.1 · χ², χ = **Pauling electronegativity** | θ = 0.1 · χ², χ = **Pauling electronegativity** | no |
-| entangling rotation `Rxx(φ)` | φ = bond order / 2, **only if both atoms are on backbone qubits** | φ = 1 / (1 + topological distance), for **every** pair of filled roles | **yes** |
-| summary qubits `q10`, `q11` | chemical and structural digest of the remaining atoms | unchanged | no |
-| readout | 12 ⟨Z_i⟩ + 66 ⟨Z_i Z_j⟩ = **78 features** → RBF-SVM (C = 10) | unchanged | no |
+| single-qubit rotation `Ry(θ)` | θ = 0.1 · χ², χ = Pauling electronegativity; **ten elements, every other element gets χ = 1.0** | θ = 0.1 · χ², χ = Pauling electronegativity, every element listed | no (see note) |
+| entangling rotation `Rxx(φ)` | φ = bond order / 2 for each bond between two backbone atoms; **a bond to a tail atom drives both q10 and q11**, a tail–tail bond is dropped | φ = 1 / (1 + topological distance), for **every** pair of filled roles | **yes** |
+| summary qubits `q10`, `q11` | (α/2)·Σχ over the **even-indexed** tail atoms (q10) and the **odd-indexed** ones (q11) | chemical and structural digest of the remaining atoms | **yes** |
+| readout | all **4096 basis probabilities** → RBF-SVM (C = 10) | 12 ⟨Z_i⟩ + 66 ⟨Z_i Z_j⟩ = **78 features** → RBF-SVM (C = 10) | **yes** |
 
-**So yes — the per-atom number is still Pauling electronegativity, exactly as in the original
-work.** PSE does not change the number written on a qubit; it changes *which atom that number is
+> **What the paper's baseline arms are.** The `canonical` and `source` arms keep the authors' atom
+> selection (first ten atoms in parse order) but use the *summary* tail of the repaired maps, and
+> read 78 moments for every arm. That is a **stronger baseline than the circuit above**. Run exactly
+> as the notebook builds it (`python -m analysis_features faithful-original`):
+>
+> | atom order | authors' circuit | summary tail (the paper's arm) | PSE |
+> |---|---:|---:|---:|
+> | canonical | 0.7491 ± 0.0080 | 0.8009 ± 0.0104 | 0.8453 ± 0.0041 |
+> | deposited (leak) | 0.8544 ± 0.0061 | 0.8893 ± 0.0065 | — |
+>
+> Against the authors' own circuit PSE leads by 0.096 AUC, not 0.037. One consequence: with the
+> authors' tail the **summary block alone scores 0.6299** against 0.7491 for the full map, so
+> "two summary qubits reproduce the whole map" (§4.2) is a property of the summary tail, not of the
+> circuit as published.
+
+**So yes — the per-atom number is still Pauling electronegativity.** PSE does not change the number written on a qubit; it changes *which atom that number is
 describing*. That alone is worth +0.084 AUC on the structural block.
 
 ### 2.2 The per-atom angle is coarse, and this is a known limitation
@@ -194,6 +208,12 @@ summary qubit. Train on each block alone:
 | canonical | 0.7444 | 0.7845 | 0.8009 | +0.0164 |
 | CBE | 0.8051 | **0.8368** | 0.8348 | **−0.0020** |
 | **PSE** | **0.8281** | 0.8211 | **0.8453** | **+0.0242** |
+
+> **Scope of this table.** The `canonical` row uses the summary tail of the repaired maps, not the
+> authors' even/odd χ-sum tail (§2.1). With the authors' own tail the same blocks score 0.7346
+> (backbone), **0.6299** (summary) and 0.7491 (full): there the summary qubits do *not* reproduce the
+> map. The "summary qubits are the model" reading holds for the summary tail, not for the circuit as
+> published.
 
 Under CBE the summary qubits alone *beat* the whole circuit: the ten structural qubits were adding
 noise. Under PSE the structural block becomes the stronger half and the full map finally exceeds it.
@@ -674,12 +694,17 @@ python -m analysis_features method-comparison
 ```
 
 ```bash
+# the authors' circuit exactly as their notebook builds it, against the paper's baseline
+python -m analysis_features faithful-original
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 319 tests
+# 333 tests
 pytest tests/ -q
 ```
 
@@ -862,6 +887,7 @@ analysis_features/        cleaning, encodings, experiments, figures
   role_angles.py          per-role rotation angles and their fixed scaling
   role_angle_benchmark.py the per-role angle against the published rule
   method_comparison.py    McNemar and scaffold bootstrap: PSE against the original map
+  faithful_original.py    the authors' circuit as their notebook builds it (checked against Qiskit)
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
@@ -883,7 +909,7 @@ paper/                    the manuscript in IEEE conference format
 docs/PAPER_DRAFT.md       the long-form draft the manuscript is cut from
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    319 tests
+tests/                    333 tests
 ```
 
 ---

@@ -90,6 +90,12 @@ def _method_comparison(args: argparse.Namespace) -> None:
     figure()
 
 
+def _faithful_original(args: argparse.Namespace) -> None:
+    from .faithful_original import run
+
+    run()
+
+
 def _pse_quantum(args: argparse.Namespace) -> None:
     from .pse_quantum import run
     from .pse_quantum_figure import figure
@@ -387,6 +393,12 @@ def build_parser() -> argparse.ArgumentParser:
     methods.add_argument("--figure-only", action="store_true",
                          help="redraw Figure 19 from the cached CSVs")
     methods.set_defaults(func=_method_comparison)
+
+    faithful = subparsers.add_parser(
+        "faithful-original",
+        help="the authors' circuit exactly as their notebook builds it",
+    )
+    faithful.set_defaults(func=_faithful_original)
 
     pseq = subparsers.add_parser(
         "pse-quantum",

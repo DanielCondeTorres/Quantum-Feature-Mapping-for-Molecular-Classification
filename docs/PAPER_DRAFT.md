@@ -120,12 +120,27 @@ arm (AUC 0.8893) is reported throughout as a leak, not as a result.
 
 ### 2.2 The encoding under study
 
-Twelve qubits. Ten carry one heavy atom each via `Ry(0.1 χ²)` for Pauling
-electronegativity χ; two carry aggregate rotations over all remaining atoms.
-Each bond contributes `Rxx(bond order / 2)`, **emitted only when both of its
-atoms occupy backbone qubits**. Readout is 78 Pauli moments (12 ⟨Z_i⟩ and
-66 ⟨Z_i Z_j⟩), classified by an RBF-SVM. The published implementation assigns
-atoms to qubits in RDKit SMILES-parse order.
+**The authors' circuit.** Twelve qubits. The first ten heavy atoms in RDKit parse
+order each carry `Ry(0.1 χ²)` for Pauling electronegativity χ; the authors' table
+lists ten elements and every other element (Br, I and P among them) silently gets
+χ = 1. The remaining atoms form a tail: qubit 10 carries `(α/2)·Σχ` over the
+even-indexed tail atoms and qubit 11 over the odd-indexed ones. Each bond
+contributes `Rxx(bond order / 2)`; a bond from a backbone atom to a tail atom
+drives **both** summary qubits, and a tail–tail bond is dropped. The authors read
+out all 4096 basis probabilities. We hold the readout at 78 Pauli moments (12
+⟨Z_i⟩ and 66 ⟨Z_i Z_j⟩) for every arm, so arms differ only in the encoding, and
+classify with an RBF-SVM.
+
+**What our baseline arms are.** The canonical and deposited-order arms keep the
+authors' atom selection but replace the tail with two summary angles, one
+chemical and one structural, and drive only qubit 11 from backbone–tail bonds.
+That is a stronger baseline than the circuit above. Run exactly as the authors
+build it, the canonical arm scores 0.7491 and the deposited arm 0.8544
+(supplement), against the 0.8009 and 0.8893 used throughout, so every comparison
+with PSE is made against the stronger of the two. The same holds for Control 2:
+with the authors' own tail the summary block alone scores 0.6299 against 0.7491
+for the full map, and the equivalence of §4.2 is a property of the summary tail
+used here.
 
 ### 2.3 Protocol, identical for every arm
 
@@ -850,7 +865,7 @@ python -m analysis_features pse-control         # Figure 15  (Control 3)
 python -m analysis_features pse-quantum         # Figure 16
 python -m analysis_features learning-curves     # Figure 17
 python -m analysis_features role-angles         # Figure 18
-pytest tests/ -q                                # 319 tests
+pytest tests/ -q                                # 333 tests
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
