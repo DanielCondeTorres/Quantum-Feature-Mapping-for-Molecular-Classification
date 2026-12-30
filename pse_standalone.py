@@ -29,7 +29,8 @@ import numpy as np
 from rdkit import Chem, RDConfig
 from rdkit.Chem import ChemicalFeatures, rdMolDescriptors
 
-__all__ = ["encode", "pse_embed", "Encoding", "Slot", "ROLES", "FILL_ORDER",
+__all__ = ["encode", "pse_embed", "Encoding", "Slot", "ROLES",
+           "SUMMARY_QUBITS", "FILL_ORDER",
            "choose_atoms", "build_state", "read_out", "Molecule"]
 
 N_BACKBONE = 10                   # qubits holding one atom each
@@ -248,6 +249,28 @@ assert len(ROLES) == N_BACKBONE
 assert sorted(FILL_ORDER) == list(range(N_BACKBONE))
 
 
+# The remaining two qubits are NOT roles, which is why they are not in ROLES:
+# no atom is selected for them. Ten atoms get a qubit each; everything else in
+# the molecule -- the "tail" -- is crushed into these two aggregate rotations,
+# computed by summary_angles() below. That is the 10+2 of the original map and
+# we did not change it.
+#
+# They matter more than their number suggests. In the published positional
+# encoding these two qubits alone scored 0.8368 against 0.8348 for all twelve:
+# the ten structure-carrying qubits were adding nothing on top of them. An
+# aggregate is comparable across molecules whatever order the atoms came in,
+# which is exactly why they worked while the other ten did not.
+SUMMARY_QUBITS: tuple[tuple[int, str, str], ...] = (
+    (10, "summary_chemical",   "how much of the molecule is left over, "
+                               "and how polar it is"),
+    (11, "summary_structural", "how connected the leftovers are, to each "
+                               "other and to the backbone"),
+)
+
+assert len(ROLES) + len(SUMMARY_QUBITS) == N_QUBITS
+assert [q for q, _, _ in SUMMARY_QUBITS] == [N_BACKBONE, N_BACKBONE + 1]
+
+
 # ===========================================================================
 #  Step 1 -- which atom goes on which qubit
 # ===========================================================================
@@ -371,9 +394,9 @@ def build_state(m: Molecule, chosen: list[int | None]):
             gates.append((left, right, theta))
 
     summary = summary_angles(m, [i for i in chosen if i is not None])
-    for offset, angle in enumerate(summary):
+    for (qubit, _, _), angle in zip(SUMMARY_QUBITS, summary):
         if angle:
-            _ry(state, angle, N_BACKBONE + offset)
+            _ry(state, angle, qubit)          # q10 and q11
 
     return state, angles, summary, gates
 
@@ -429,10 +452,11 @@ class Encoding:
 
     def describe(self) -> str:
         lines = [str(s) for s in self.slots]
-        lines += [f"q10 summary (chemical)   theta = {self.summary[0]:.3f}",
-                  f"q11 summary (structural) theta = {self.summary[1]:.3f}",
-                  f"{self.filled_roles}/10 roles filled, "
-                  f"{len(self.gates)} Rxx gates emitted"]
+        lines += [f"q{qubit:<2} {name:<20} theta = {angle:.3f}   ({what})"
+                  for (qubit, name, what), angle
+                  in zip(SUMMARY_QUBITS, self.summary)]
+        lines.append(f"{self.filled_roles}/10 roles filled, "
+                     f"{len(self.gates)} Rxx gates emitted")
         return "\n".join(lines)
 
 
