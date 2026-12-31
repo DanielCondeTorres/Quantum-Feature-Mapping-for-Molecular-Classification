@@ -1,0 +1,132 @@
+% Comparacion enfocada, explicada paso a paso. Cifras de results/paper/focused_comparison_*.csv
+% (python -m analysis_features focused-comparison) via make_focused_figures.py.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,textcomp}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{ffigs/}}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.5}
+\newcommand{\pse}{\textsc{pse}}
+
+\begin{document}
+\title{¿Gana PSE a un circuito sin química y a los métodos clásicos?\\
+\Large Comparación sobre las 1955 moléculas limpias de BBBP}
+\author{\IEEEauthorblockN{Equipo QAMP 2026/2027}
+\IEEEauthorblockA{Quantum-Feature-Mapping-for-Molecular-Classification}}
+\maketitle
+
+\begin{abstract}
+Comparamos \pse{} (un circuito de 12 qubits donde cada qubit tiene un papel químico fijo) contra
+ocho rivales: el circuito con orden canónico y cola resumen, el circuito que elige átomos por TPSA y seis
+representaciones clásicas (tres ECFP, MACCS, descriptores y conteos).
+Todo se evalúa sobre las mismas \textbf{1955 moléculas limpias}, con los mismos folds por scaffold y los mismos dos clasificadores.
+\textbf{Resultado:} \pse{} no se distingue de los dos circuitos (la ventaja de $+0{,}037$ sobre el canónico desaparece al corregir por comparaciones múltiples)
+y pierde frente a MACCS y, con SVM, frente a ECFP de 256 bits. Con química en el circuito no basta para superar a una huella clásica.
+\end{abstract}
+
+\section{La pregunta}
+Un circuito cuántico de 12 qubits convierte una molécula en 78 números, y un clasificador clásico lee esos números.
+\pse{} decide \emph{qué significa cada qubit}: el qubit 0 es siempre la amina básica, el 1 un donante de enlace de hidrógeno,
+el 2 un aceptor, etc. Queremos saber si esa idea \textbf{aporta algo medible} frente a tres rivales sencillos:
+\begin{enumerate}
+\item el mismo circuito sin esa idea (orden canónico de átomos + cola resumen),
+\item otro circuito con un criterio químico distinto (TPSA conectado),
+\item métodos clásicos que no usan ningún circuito.
+\end{enumerate}
+
+\section{Los nueve métodos, uno a uno}
+Todos producen un vector de números por molécula, y todos dan el mismo vector aunque se escriba la molécula de otra forma
+(lo comprobamos renumerando átomos: el cambio máximo es $10^{-15}$).
+
+\begin{table}[h]
+\centering\small
+\caption{Qué es cada método y cuántos números da por molécula.}
+\label{tab:metodos}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}p{2.1cm}p{5.5cm}@{}}
+\toprule
+\textbf{Método} & \textbf{En una frase} \\
+\midrule
+\textbf{PSE} (78) & 10 qubits con papel químico fijo + 2 qubits resumen. Si un papel no existe en la molécula, ese qubit queda quieto. \\
+Canónico + cola resumen (78) & Mismo circuito, pero los 10 átomos van en el orden canónico de RDKit, sin criterio químico. \\
+TPSA conectado (78) & Mismo circuito. Los 10 átomos se eligen empezando por el más polar y creciendo por enlaces (conectados). \\
+ECFP 78 / 256 / 2048 bits & Huella: marca con 1 qué fragmentos (radio 2--3) aparecen. 78 bits = mismo ancho que el circuito; 256 = el clásico de los autores. \\
+MACCS (167) & 167 preguntas químicas fijas (¿tiene un halógeno? ¿un anillo de 6?). \\
+12 descriptores & Peso, logP, TPSA, donantes, aceptores, anillos\ldots \\
+8 conteos & Átomos pesados, enlaces, heteroátomos, anillos, aromáticos, carga\ldots, calculables a mano. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Cómo se compara (siempre igual)}
+\textbf{Datos.} Las \textbf{1955 moléculas limpias} (1494 permeables, 461 no), tras quitar SMILES inválidos, etiquetas contradictorias y duplicados.
+Todas se usan, sin submuestrear.\\
+\textbf{Folds por scaffold.} 5 folds; las moléculas con el mismo esqueleto de anillos van siempre juntas, en entrenamiento o en test.
+Así medimos si el método generaliza a \emph{familias nuevas}, no si recuerda familias vistas. Se repite con 5 semillas (25 particiones).\\
+\textbf{Clasificadores.} SVM (núcleo RBF, $C=10$) y random forest (500 árboles), fijados de antemano. Se muestran los dos, siempre.\\
+\textbf{Métrica.} AUC: 0,5 es azar y 1 es perfecto. Una diferencia de 0,01 es pequeña y de 0,05 es grande.
+
+\textbf{Test estadístico.} Para cada rival calculamos AUC(\pse)$-$AUC(rival) con un intervalo del 95\,\%
+por \emph{bootstrap por scaffolds}: se remuestrean familias enteras, porque las moléculas de una familia se parecen y no son datos independientes.
+Como hacemos \textbf{8 comparaciones}, corregimos los $p$ con Holm. Sin corregir, 8 tests pueden dar un ``significativo'' por puro azar.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{ranking.pdf}
+\caption{AUC de los nueve métodos. La línea une el valor con SVM (hueco) y con random forest (lleno).}
+\label{fig:rank}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.86\textwidth]{forest.pdf}
+\caption{AUC(\pse)$-$AUC(rival), con intervalo del 95\,\%. Positivo = gana \pse{}. Relleno = significativo tras Holm; hueco gris = empate.}
+\label{fig:forest}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering\small
+\caption{AUC de cada método y veredicto frente a \pse{} (bootstrap por scaffolds, Holm $p<0{,}05$ con 8 comparaciones). Entre paréntesis, $\Delta$AUC = AUC(\pse)$-$AUC(método). ``Empate'' = no se distingue de \pse{}.}
+\label{tab:main}
+\input{ftable.tex}
+\end{table*}
+
+\section{Resultados}
+La Fig.~\ref{fig:rank} muestra los AUC y la Fig.~\ref{fig:forest} cuánto se separa \pse{} de cada rival, con su incertidumbre.
+Un punto relleno quiere decir que la diferencia es real tras la corrección. Un punto hueco, que \textbf{no se puede asegurar quién es mejor}.
+
+
+
+
+
+\subsection{Lo que dicen los datos, rival por rival}
+\begin{itemize}
+\item \textbf{Canónico + cola resumen.} \pse{} saca $+0{,}037$ con SVM y $+0{,}022$ con random forest, pero el intervalo roza el cero
+($[+0{,}002;+0{,}069]$ con SVM) y, corregido, $p=0{,}18$ y $0{,}21$. \textbf{No podemos afirmar que la química del orden ayude.}
+\item \textbf{TPSA conectado.} \pse{} saca $+0{,}024$ y $+0{,}018$, con intervalos que incluyen el cero. Empate.
+\item \textbf{Clásicos que empatan:} ECFP de 78 bits, 12 descriptores y 8 conteos. Con el mismo ancho que el circuito, la huella clásica es igual de buena.
+\item \textbf{Clásicos que ganan a \pse{}:} \textbf{MACCS} con SVM ($\Delta=-0{,}042$, Holm $p=0{,}014$) y con random forest ($-0{,}037$, $p<0{,}001$),
+y \textbf{ECFP de 256 bits} con SVM ($-0{,}057$, $p<0{,}001$). Con random forest, ECFP-256 queda en empate ($-0{,}022$, Holm $p=0{,}20$).
+\end{itemize}
+
+\subsection{Por qué corregimos (Holm) y por qué importa}
+Sin corrección, \pse{} ``ganaría'' al canónico (bootstrap $p=0{,}036$ con SVM y $0{,}042$ con RF) y a los 8 conteos con RF ($p=0{,}010$).
+Con 8 comparaciones, la probabilidad de que \emph{alguna} salga ``significativa'' por azar ronda el 34\,\%. Holm corrige eso y esas ventajas dejan de ser concluyentes.
+Es la razón por la que el resumen dice \emph{empate} y no \emph{gana}.
+
+\subsection{Un aviso sobre Wilcoxon}
+Un test de Wilcoxon sobre los 25 AUC por fold da $p<10^{-4}$ (corregido) para \pse{} frente al canónico. Ese test es \textbf{optimista}:
+las 25 particiones usan las mismas 1955 moléculas, así que no son 25 experimentos independientes.
+Por eso nos fiamos del bootstrap por scaffolds, que remuestrea familias de moléculas.
+
+\section{Conclusión}
+\textbf{Se puede afirmar:} con las mismas 1955 moléculas y el mismo protocolo, \pse{} \emph{no} es mejor que el canónico con cola resumen ni que el TPSA conectado,
+y \emph{sí} es peor que MACCS y (con SVM) que ECFP de 256 bits.
+\textbf{No se puede afirmar:} que el significado químico de los qubits mejore el resultado (la diferencia, $+0{,}02$ a $+0{,}04$, queda dentro del ruido tras corregir),
+ni que un circuito de 12 qubits supere a una huella clásica sencilla.\\
+\textbf{Límites.} Un solo conjunto de datos; dos clasificadores sin ajustar; con 1955 moléculas, diferencias menores de $\approx0{,}03$ AUC no se pueden resolver.
+
+\section*{Reproducir}
+\texttt{python -m analysis\_features focused-comparison} y \texttt{python report/make\_focused\_figures.py}. Cifras: \texttt{results/paper/focused\_comparison\_*.csv}.
+\end{document}

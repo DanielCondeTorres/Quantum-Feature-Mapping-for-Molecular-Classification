@@ -1,0 +1,19 @@
+method,family,model,n_features,auc_mean,auc_sd
+"circuit: canonical order, summary tail",circuit,svm,78,0.800896,0.0104468
+"circuit: canonical order, summary tail",circuit,rf,78,0.845048,0.010403
+circuit: connected TPSA,circuit,svm,78,0.81597,0.00681993
+circuit: connected TPSA,circuit,rf,78,0.85685,0.00838123
+PSE,circuit,svm,78,0.845302,0.00461581
+PSE,circuit,rf,78,0.880158,0.00469985
+ECFP 78 bits (width-matched),classical,svm,78,0.850004,0.00191293
+ECFP 78 bits (width-matched),classical,rf,78,0.855249,0.00552655
+ECFP 256 bits (authors'),classical,svm,256,0.887967,0.00706556
+ECFP 256 bits (authors'),classical,rf,256,0.894209,0.00585027
+ECFP 2048 bits,classical,svm,2048,0.872567,0.0038688
+ECFP 2048 bits,classical,rf,2048,0.88236,0.00597981
+MACCS keys,classical,svm,167,0.881984,0.00348033
+MACCS keys,classical,rf,167,0.912221,0.00114704
+RDKit descriptors (12),classical,svm,12,0.85543,0.00600184
+RDKit descriptors (12),classical,rf,12,0.871241,0.00276814
+8 counts,classical,svm,8,0.824311,0.00415397
+8 counts,classical,rf,8,0.849549,0.00341875

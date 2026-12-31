@@ -157,12 +157,13 @@ def invariance_gap(method: Method, smiles: list[str], seed: int = 0) -> float:
     return worst
 
 
-def invariance_table(frame: pd.DataFrame) -> pd.DataFrame:
+def invariance_table(frame: pd.DataFrame, methods: tuple = None) -> pd.DataFrame:
+    methods = METHODS if methods is None else methods
     rng = np.random.default_rng(0)
     pick = rng.choice(len(frame), size=INVARIANCE_MOLECULES, replace=False)
     smiles = [frame["canonical_smiles"].iloc[i] for i in pick]
     rows = []
-    for method in (*METHODS, NEGATIVE_CONTROL):
+    for method in (*methods, NEGATIVE_CONTROL):
         gap = invariance_gap(method, smiles)
         rows.append({"method": method.name, "family": method.family,
                      "max_relative_change": gap, "invariant": gap < INVARIANT_BELOW})
@@ -226,8 +227,9 @@ def signed_rank_p(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def compare_to_reference(y, groups, auc: dict, scores: dict, model: str,
-                         rng: np.random.Generator) -> pd.DataFrame:
-    names = [m.name for m in METHODS if m.name != REFERENCE]
+                         rng: np.random.Generator, methods: tuple = None) -> pd.DataFrame:
+    methods = METHODS if methods is None else methods
+    names = [m.name for m in methods if m.name != REFERENCE]
     rows = []
     for name in names:
         boot = paired_auc_bootstrap(
@@ -248,8 +250,9 @@ def compare_to_reference(y, groups, auc: dict, scores: dict, model: str,
     return table
 
 
-def omnibus(auc: dict, model: str) -> dict:
-    names = [m.name for m in METHODS]
+def omnibus(auc: dict, model: str, methods: tuple = None) -> dict:
+    methods = METHODS if methods is None else methods
+    names = [m.name for m in methods]
     blocks = np.column_stack([auc[(n, model)] for n in names])
     statistic, p = friedmanchisquare(*blocks.T)
     ranks = pd.DataFrame(blocks, columns=names).rank(axis=1, ascending=False).mean()

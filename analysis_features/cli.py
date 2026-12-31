@@ -96,6 +96,12 @@ def _faithful_original(args: argparse.Namespace) -> None:
     run()
 
 
+def _focused_comparison(args: argparse.Namespace) -> None:
+    from .focused_comparison import run
+
+    run()
+
+
 def _invariant_comparison(args: argparse.Namespace) -> None:
     from .invariant_comparison import run
     from .invariant_comparison_figure import figure
@@ -416,6 +422,12 @@ def build_parser() -> argparse.ArgumentParser:
     invariant.add_argument("--figure-only", action="store_true",
                            help="redraw Figure 20 from the cached CSVs")
     invariant.set_defaults(func=_invariant_comparison)
+
+    focused = subparsers.add_parser(
+        "focused-comparison",
+        help="PSE vs canonical+summary tail, connected TPSA and the classical encodings",
+    )
+    focused.set_defaults(func=_focused_comparison)
 
     pseq = subparsers.add_parser(
         "pse-quantum",
