@@ -1,0 +1,153 @@
+% Focused comparison, explained step by step. Numbers: results/paper/focused_comparison_*.csv
+% (python -m analysis_features focused-comparison) via make_focused_figures.py.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,textcomp}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{ffigs/}}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.6}
+\newcommand{\pse}{\textsc{pse}}
+
+\begin{document}
+\title{Does Chemistry in a Quantum Feature Map Help?\\
+\Large PSE against a plain circuit, TPSA and classical encodings, on 1955 cleaned molecules}
+\author{\IEEEauthorblockN{QAMP 2026/2027 team}
+\IEEEauthorblockA{Quantum-Feature-Mapping-for-Molecular-Classification}}
+\maketitle
+
+\begin{abstract}
+A 12-qubit circuit turns a molecule into 78 numbers that a classical classifier reads.
+\pse{} gives every qubit a fixed chemical role (basic amine, hydrogen-bond donor, \ldots).
+We compare it with eight rivals: the circuit with canonical atom order and a summary tail, the circuit that picks atoms by TPSA,
+and six classical encodings (three ECFP sizes, MACCS, descriptors, simple counts).
+Everything is evaluated on the same \textbf{1955 cleaned molecules}, scaffold-grouped folds and two classifiers, and agreement is analysed with confidence intervals, Holm-corrected tests and Bland--Altman plots.
+\textbf{PSE is not distinguishable from the two circuits} (its $+0.037$ lead over the canonical order does not survive correction for multiple comparisons),
+\textbf{and it is beaten by MACCS and, with an SVM, by ECFP-256}.
+\end{abstract}
+
+\section{The project in one picture}
+We want to predict whether a molecule crosses the blood--brain barrier. Two families of encodings turn a molecule into numbers:
+a \emph{quantum} one (a 12-qubit circuit whose 78 measured values feed a classifier) and a \emph{classical} one (a fingerprint or a few descriptors).
+\textbf{Nothing after the encoding differs}: the same classifier, the same folds, the same metric.
+So any gap between methods comes from the encoding alone. Fig.~\ref{fig:over}(a) shows the pipeline; the thick line in (b) separates the two families.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.93\textwidth]{overview.pdf}
+\caption{(a) The comparison pipeline: the only thing that changes is the encoding (blue = quantum circuit, orange = classical).
+(b) AUC of the nine methods; the thick line separates quantum circuits (above) from classical encodings (below). Open marker = SVM, filled = random forest.}
+\label{fig:over}
+\end{figure*}
+
+\section{The nine methods}
+The question is whether PSE's \emph{chemical meaning of the qubits} helps. Its two nearest quantum rivals keep the same circuit and change only which atoms go on which qubit.
+All nine give the same output however the SMILES is written (we renumbered atoms and the largest change was $10^{-15}$).
+
+\begin{table}[h]
+\centering\small
+\caption{What each method is and how many numbers it gives per molecule.}
+\label{tab:methods}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}p{2.15cm}p{5.5cm}@{}}
+\toprule
+\textbf{Method} & \textbf{In one sentence} \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{blue!60!black}{Quantum circuit (78 numbers)}}}\\
+\textbf{PSE} & 10 qubits with a fixed chemical role each + 2 summary qubits. A role missing from the molecule leaves its qubit idle. \\
+Canonical + summary tail & Same circuit, atoms in RDKit's canonical order, no chemical criterion. \\
+Connected TPSA & Same circuit; the 10 atoms start at the most polar atom and grow along bonds, so they stay connected. \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{orange!70!black}{Classical (no circuit)}}}\\
+ECFP 78 / 256 / 2048 bits & Fingerprint: a 1 for each molecular fragment present (radius 2--3). 78 bits = same width as the circuit; 256 = the original authors' classical baseline. \\
+MACCS (167) & 167 fixed chemistry questions (has a halogen? a six-ring?). \\
+12 descriptors & Weight, logP, TPSA, donors, acceptors, rings, \ldots \\
+8 counts & Heavy atoms, bonds, heteroatoms, rings, aromatic atoms, charge, \ldots, countable by hand. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{How the comparison is made}
+\textbf{Data.} All \textbf{1955 cleaned molecules} (1494 permeable, 461 not), after removing invalid SMILES, contradictory labels and duplicates. None is dropped or subsampled.\\
+\textbf{Folds.} 5-fold cross-validation grouped by scaffold: molecules sharing a ring skeleton are always in the same fold. This measures generalisation to \emph{new families}.
+Repeated with 5 seeds, giving 25 train/test splits.\\
+\textbf{Classifiers.} RBF-SVM ($C=10$) and random forest (500 trees), fixed in advance; both always reported.\\
+\textbf{Metric.} AUC: 0.5 = chance, 1.0 = perfect. A gap of 0.01 is small, 0.05 is large.
+
+\textbf{Tests.} For each rival, AUC(PSE)$-$AUC(rival) with a 95\% interval from a \emph{scaffold bootstrap} (whole families are resampled, because molecules in a family are not independent).
+With \textbf{8 comparisons} the $p$-values are Holm-corrected; otherwise one ``significant'' result in three would appear by chance alone.
+
+\begin{table*}[!t]
+\centering\small
+\caption{AUC of each method and verdict against PSE (scaffold bootstrap, Holm $p<0.05$, 8 comparisons). In brackets: AUC(PSE)$-$AUC(method). ``Tie'' = not distinguishable from PSE.}
+\label{tab:main}
+\input{ftable.tex}
+\end{table*}
+
+\section{Results}
+Table~\ref{tab:main} gives the verdicts and Fig.~\ref{fig:forest} shows the size of each gap with its uncertainty:
+a filled dot means the gap is real after correction; an open dot means \textbf{we cannot say who is better}.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.86\textwidth]{forest.pdf}
+\caption{AUC(PSE)$-$AUC(rival) with 95\% scaffold-bootstrap intervals. Positive = PSE better. Filled = significant after Holm; open grey = tie.}
+\label{fig:forest}
+\end{figure*}
+
+\begin{itemize}
+\item \textbf{Canonical + summary tail.} PSE leads by $+0.037$ (SVM) and $+0.022$ (RF), but the interval touches zero ($[+0.002,+0.069]$ for SVM) and after Holm $p=0.18$ and $0.21$. \textbf{We cannot claim the chemical qubit roles help.}
+\item \textbf{Connected TPSA.} $+0.024$ and $+0.018$, intervals contain zero: tie.
+\item \textbf{Classical ties.} ECFP-78, 12 descriptors and 8 counts are indistinguishable from PSE: a fingerprint of the same width does as well as the circuit.
+\item \textbf{Classical wins.} \textbf{MACCS} beats PSE with SVM ($-0.042$, Holm $p=0.014$) and random forest ($-0.037$, $p<0.001$);
+\textbf{ECFP-256} beats it with SVM ($-0.057$, $p<0.001$) and ties with RF ($-0.022$, $p=0.20$).
+\end{itemize}
+
+\section{Agreement analysis (Bland--Altman)}
+A confidence interval compares \emph{averages}. A Bland--Altman plot shows the \emph{split-by-split} behaviour. \textbf{How to read it} (Figs.~\ref{fig:basvm}--\ref{fig:barf}):
+each dot is one of the 25 train/test splits; the $x$-axis is the average AUC of the two methods in that split (how hard the split is) and the $y$-axis is PSE minus the rival.
+The \textbf{solid colored line is the bias} (mean difference; green = PSE ahead). The \textbf{dashed lines are the limits of agreement}, bias $\pm1.96$ SD: where 95\% of single splits fall.
+Black line = zero (the two methods agree).
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.9\textwidth]{ba_svm.pdf}
+\caption{Bland--Altman plots, SVM. One dot per split (25). Solid = bias, dashed = limits of agreement, black = no difference.}
+\label{fig:basvm}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.9\textwidth]{ba_rf.pdf}
+\caption{Bland--Altman plots, random forest.}
+\label{fig:barf}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering\small
+\caption{Bland--Altman summary over the 25 splits. Bias = mean of AUC(PSE)$-$AUC(method) per split (so it differs a little from the pooled-prediction gap in Table~\ref{tab:main}); limits = bias $\pm1.96$ SD;
+PSE$>$ = share of splits where PSE scores higher; $r$ = correlation between the pair's mean AUC and the difference.}
+\label{tab:ba}
+\input{batable.tex}
+\end{table*}
+
+What Bland--Altman adds:
+\begin{enumerate}
+\item \textbf{The scatter is much larger than the bias.} For every rival the limits extend about $\pm0.04$ to $\pm0.07$ AUC around a bias no larger than $0.044$:
+in a single split the winner can change, so any claim needs many splits and scaffold resampling.
+\item \textbf{Consistency is not proof.} Against the canonical order, PSE is ahead in 100\% of the SVM splits. Yet the scaffold bootstrap does not confirm it,
+because those 25 splits reuse the same 1955 molecules; the bootstrap asks whether the lead would survive \emph{different families}.
+\item \textbf{The classical leads are persistent.} MACCS is ahead in 92\% of the random-forest splits and ECFP-256 in 88\% of the SVM splits, with bias $-0.030$ and $-0.040$.
+\item \textbf{The gap depends on difficulty (SVM).} Against MACCS, ECFP-256 and ECFP-2048, $r\approx+0.6$ to $+0.7$:
+PSE trails most on the \emph{hardest} splits and nearly catches up on the easy ones.
+\end{enumerate}
+
+\section{Why we trust the bootstrap, not Wilcoxon}
+A Wilcoxon test on the 25 split AUCs gives $p<10^{-4}$ for PSE against the canonical order, but those splits share molecules, so the test over-states the evidence.
+Bland--Altman shows the same thing: PSE leads in all 25 SVM splits, yet once families are resampled and the 8 comparisons are corrected the lead is not significant (Holm $p=0.18$). Claims here rest on the scaffold bootstrap with Holm.
+
+\section{Conclusion and limits}
+\textbf{We can say:} on the same 1955 molecules and the same protocol, PSE is \emph{not} better than the canonical circuit with a summary tail or than the TPSA circuit,
+and it \emph{is} worse than MACCS and (with an SVM) than ECFP-256.
+\textbf{We cannot say:} that giving each qubit a chemical role improves classification (the $+0.02$ to $+0.04$ lead is inside the noise after correction),
+or that a 12-qubit circuit beats a simple classical fingerprint.\\
+\textbf{Limits.} One dataset; two untuned classifiers; with 1955 molecules, gaps below $\approx0.03$ AUC cannot be resolved; Bland--Altman uses 25 non-independent splits and is descriptive.
+
+\section*{Reproduce}
+\texttt{python -m analysis\_features focused-comparison}, then \texttt{python report/make\_focused\_figures.py}. Data: \texttt{results/paper/focused\_comparison\_*.csv}.
+\end{document}

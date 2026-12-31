@@ -1,17 +1,18 @@
 \begin{tabular}{@{}llrcccc@{}}
 \toprule
- & & & \multicolumn{2}{c}{AUC} & \multicolumn{2}{c}{PSE frente al método} \\
+ & & & \multicolumn{2}{c}{AUC} & \multicolumn{2}{c}{PSE against the method} \\
 \cmidrule(lr){4-5}\cmidrule(l){6-7}
-Método & tipo & col. & SVM & RF & SVM & RF \\
+Method & type & feat. & SVM & RF & SVM & RF \\
 \midrule
-MACCS & clásico & 167 & 0,882 & 0,912 & \textbf{gana el otro} ($-$0,042) & \textbf{gana el otro} ($-$0,037) \\
-ECFP 256 bits & clásico & 256 & 0,888 & 0,894 & \textbf{gana el otro} ($-$0,057) & empate ($-$0,022) \\
-ECFP 2048 bits & clásico & 2048 & 0,873 & 0,882 & empate ($-$0,038) & empate ($-$0,013) \\
-12 descriptores RDKit & clásico & 12 & 0,855 & 0,871 & empate ($-$0,019) & empate (+0,004) \\
-\textbf{PSE} & circuito & 78 & 0,845 & 0,880 & -- & -- \\
-ECFP 78 bits & clásico & 78 & 0,850 & 0,855 & empate ($-$0,011) & empate (+0,018) \\
-8 conteos simples & clásico & 8 & 0,824 & 0,850 & empate (+0,022) & empate (+0,027) \\
-TPSA conectado & circuito & 78 & 0,816 & 0,857 & empate (+0,024) & empate (+0,018) \\
-Canónico + cola resumen & circuito & 78 & 0,801 & 0,845 & empate (+0,037) & empate (+0,022) \\
+\textbf{PSE} & quantum & 78 & 0.845 & 0.880 & -- & -- \\
+Connected TPSA & quantum & 78 & 0.816 & 0.857 & tie (+0.024) & tie (+0.018) \\
+Canonical + summary tail & quantum & 78 & 0.801 & 0.845 & tie (+0.037) & tie (+0.022) \\
+\midrule
+MACCS & classical & 167 & 0.882 & 0.912 & \textbf{other wins} ($-$0.042) & \textbf{other wins} ($-$0.037) \\
+ECFP 256 bits & classical & 256 & 0.888 & 0.894 & \textbf{other wins} ($-$0.057) & tie ($-$0.022) \\
+ECFP 2048 bits & classical & 2048 & 0.873 & 0.882 & tie ($-$0.038) & tie ($-$0.013) \\
+12 RDKit descriptors & classical & 12 & 0.855 & 0.871 & tie ($-$0.019) & tie (+0.004) \\
+ECFP 78 bits & classical & 78 & 0.850 & 0.855 & tie ($-$0.011) & tie (+0.018) \\
+8 simple counts & classical & 8 & 0.824 & 0.850 & tie (+0.022) & tie (+0.027) \\
 \bottomrule
 \end{tabular}

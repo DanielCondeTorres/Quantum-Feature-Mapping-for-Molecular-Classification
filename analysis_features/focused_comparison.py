@@ -16,7 +16,10 @@ and a 500-tree random forest, both always reported). What changes is the
 milder. The methods are the very objects of ``invariant_comparison.METHODS``,
 so the features are identical and so are the AUCs.
 
-Writes ``results/paper/focused_comparison_{auc,tests,invariance}.csv``.
+It also writes the 25 per-split AUCs of every method and a Bland--Altman
+summary of PSE against each rival (see ``bland_altman``).
+
+Writes ``results/paper/focused_comparison_{auc,tests,invariance,fold_auc,bland_altman}.csv``.
 """
 from __future__ import annotations
 
@@ -35,6 +38,28 @@ PAPER_DIR = Path(__file__).resolve().parent.parent / "results" / "paper"
 
 KEPT_CIRCUITS = ("circuit: canonical order, summary tail", "circuit: connected TPSA", REFERENCE)
 FOCUSED = tuple(m for m in METHODS if m.family == "classical" or m.name in KEPT_CIRCUITS)
+
+
+LIMIT_Z = 1.96   # limits of agreement = bias +- 1.96 SD of the differences
+
+
+def bland_altman(a: np.ndarray, b: np.ndarray) -> dict:
+    """Bland--Altman agreement between two methods measured on the same splits.
+
+    ``a`` and ``b`` hold one AUC per (seed, fold) split, in the same order.
+    The x-axis of the plot is the mean of the pair, the y-axis the difference
+    a - b. ``bias`` is the average difference; the *limits of agreement*
+    (bias +- 1.96 SD) bracket where 95 % of single splits are expected to fall.
+    They describe split-to-split scatter, not a confidence interval, because
+    the 25 splits share molecules and are not independent.
+    """
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    diff = a - b
+    bias = float(diff.mean())
+    sd = float(diff.std(ddof=1))
+    return {"bias": bias, "sd_diff": sd, "loa_low": bias - LIMIT_Z * sd,
+            "loa_high": bias + LIMIT_Z * sd,
+            "share_a_better": float((diff > 0).mean())}
 
 
 def run(outdir: Path = PAPER_DIR) -> dict[str, pd.DataFrame]:
@@ -65,7 +90,17 @@ def run(outdir: Path = PAPER_DIR) -> dict[str, pd.DataFrame]:
     rng = np.random.default_rng(0)
     tests = pd.concat([compare_to_reference(y, groups, auc, scores, m, rng, FOCUSED)
                        for m in MODELS], ignore_index=True)
-    tables = {"auc": pd.DataFrame(summary), "tests": tests, "invariance": invariance}
+    fold_rows, ba_rows = [], []
+    for (name, model), values in auc.items():
+        fold_rows += [{"method": name, "model": model, "split": i, "auc": float(v)}
+                      for i, v in enumerate(values)]
+    for model in MODELS:
+        for method in FOCUSED:
+            if method.name != REFERENCE:
+                ba_rows.append({"model": model, "method": method.name,
+                                **bland_altman(auc[(REFERENCE, model)], auc[(method.name, model)])})
+    tables = {"auc": pd.DataFrame(summary), "tests": tests, "invariance": invariance,
+              "fold_auc": pd.DataFrame(fold_rows), "bland_altman": pd.DataFrame(ba_rows)}
     for name, table in tables.items():
         table.to_csv(outdir / f"focused_comparison_{name}.csv", index=False, float_format="%.6g")
     print(f"wrote focused_comparison_*.csv to {outdir}", flush=True)

@@ -1,0 +1,451 @@
+method,model,split,auc
+"circuit: canonical order, summary tail",svm,0,0.810764
+"circuit: canonical order, summary tail",svm,1,0.807029
+"circuit: canonical order, summary tail",svm,2,0.729715
+"circuit: canonical order, summary tail",svm,3,0.832849
+"circuit: canonical order, summary tail",svm,4,0.845736
+"circuit: canonical order, summary tail",svm,5,0.789189
+"circuit: canonical order, summary tail",svm,6,0.811309
+"circuit: canonical order, summary tail",svm,7,0.745201
+"circuit: canonical order, summary tail",svm,8,0.83523
+"circuit: canonical order, summary tail",svm,9,0.835859
+"circuit: canonical order, summary tail",svm,10,0.875836
+"circuit: canonical order, summary tail",svm,11,0.719373
+"circuit: canonical order, summary tail",svm,12,0.710302
+"circuit: canonical order, summary tail",svm,13,0.808456
+"circuit: canonical order, summary tail",svm,14,0.841741
+"circuit: canonical order, summary tail",svm,15,0.819489
+"circuit: canonical order, summary tail",svm,16,0.844027
+"circuit: canonical order, summary tail",svm,17,0.723099
+"circuit: canonical order, summary tail",svm,18,0.763962
+"circuit: canonical order, summary tail",svm,19,0.82353
+"circuit: canonical order, summary tail",svm,20,0.820343
+"circuit: canonical order, summary tail",svm,21,0.83274
+"circuit: canonical order, summary tail",svm,22,0.719173
+"circuit: canonical order, summary tail",svm,23,0.844082
+"circuit: canonical order, summary tail",svm,24,0.85704
+"circuit: canonical order, summary tail",rf,0,0.852188
+"circuit: canonical order, summary tail",rf,1,0.827777
+"circuit: canonical order, summary tail",rf,2,0.784099
+"circuit: canonical order, summary tail",rf,3,0.878417
+"circuit: canonical order, summary tail",rf,4,0.920314
+"circuit: canonical order, summary tail",rf,5,0.827468
+"circuit: canonical order, summary tail",rf,6,0.871328
+"circuit: canonical order, summary tail",rf,7,0.79157
+"circuit: canonical order, summary tail",rf,8,0.872292
+"circuit: canonical order, summary tail",rf,9,0.87647
+"circuit: canonical order, summary tail",rf,10,0.881289
+"circuit: canonical order, summary tail",rf,11,0.764614
+"circuit: canonical order, summary tail",rf,12,0.762106
+"circuit: canonical order, summary tail",rf,13,0.859459
+"circuit: canonical order, summary tail",rf,14,0.882623
+"circuit: canonical order, summary tail",rf,15,0.843973
+"circuit: canonical order, summary tail",rf,16,0.887578
+"circuit: canonical order, summary tail",rf,17,0.79506
+"circuit: canonical order, summary tail",rf,18,0.814412
+"circuit: canonical order, summary tail",rf,19,0.880789
+"circuit: canonical order, summary tail",rf,20,0.824269
+"circuit: canonical order, summary tail",rf,21,0.897648
+"circuit: canonical order, summary tail",rf,22,0.768267
+"circuit: canonical order, summary tail",rf,23,0.893449
+"circuit: canonical order, summary tail",rf,24,0.870408
+circuit: connected TPSA,svm,0,0.855151
+circuit: connected TPSA,svm,1,0.798369
+circuit: connected TPSA,svm,2,0.732223
+circuit: connected TPSA,svm,3,0.851443
+circuit: connected TPSA,svm,4,0.863113
+circuit: connected TPSA,svm,5,0.816635
+circuit: connected TPSA,svm,6,0.857551
+circuit: connected TPSA,svm,7,0.762396
+circuit: connected TPSA,svm,8,0.821379
+circuit: connected TPSA,svm,9,0.825864
+circuit: connected TPSA,svm,10,0.853661
+circuit: connected TPSA,svm,11,0.755816
+circuit: connected TPSA,svm,12,0.743602
+circuit: connected TPSA,svm,13,0.791697
+circuit: connected TPSA,svm,14,0.896983
+circuit: connected TPSA,svm,15,0.810546
+circuit: connected TPSA,svm,16,0.84141
+circuit: connected TPSA,svm,17,0.77083
+circuit: connected TPSA,svm,18,0.829436
+circuit: connected TPSA,svm,19,0.830448
+circuit: connected TPSA,svm,20,0.810419
+circuit: connected TPSA,svm,21,0.856842
+circuit: connected TPSA,svm,22,0.758906
+circuit: connected TPSA,svm,23,0.829322
+circuit: connected TPSA,svm,24,0.866313
+circuit: connected TPSA,rf,0,0.871637
+circuit: connected TPSA,rf,1,0.835228
+circuit: connected TPSA,rf,2,0.82576
+circuit: connected TPSA,rf,3,0.859877
+circuit: connected TPSA,rf,4,0.907354
+circuit: connected TPSA,rf,5,0.843355
+circuit: connected TPSA,rf,6,0.895903
+circuit: connected TPSA,rf,7,0.789698
+circuit: connected TPSA,rf,8,0.875582
+circuit: connected TPSA,rf,9,0.895306
+circuit: connected TPSA,rf,10,0.893358
+circuit: connected TPSA,rf,11,0.79904
+circuit: connected TPSA,rf,12,0.774793
+circuit: connected TPSA,rf,13,0.859205
+circuit: connected TPSA,rf,14,0.903875
+circuit: connected TPSA,rf,15,0.847862
+circuit: connected TPSA,rf,16,0.904955
+circuit: connected TPSA,rf,17,0.818798
+circuit: connected TPSA,rf,18,0.854743
+circuit: connected TPSA,rf,19,0.870179
+circuit: connected TPSA,rf,20,0.848281
+circuit: connected TPSA,rf,21,0.885851
+circuit: connected TPSA,rf,22,0.807947
+circuit: connected TPSA,rf,23,0.905737
+circuit: connected TPSA,rf,24,0.887295
+PSE,svm,0,0.863785
+PSE,svm,1,0.823862
+PSE,svm,2,0.7496
+PSE,svm,3,0.89703
+PSE,svm,4,0.880853
+PSE,svm,5,0.795732
+PSE,svm,6,0.894267
+PSE,svm,7,0.786971
+PSE,svm,8,0.851389
+PSE,svm,9,0.913365
+PSE,svm,10,0.887905
+PSE,svm,11,0.812636
+PSE,svm,12,0.739567
+PSE,svm,13,0.876145
+PSE,svm,14,0.910839
+PSE,svm,15,0.836975
+PSE,svm,16,0.914479
+PSE,svm,17,0.760179
+PSE,svm,18,0.87877
+PSE,svm,19,0.826165
+PSE,svm,20,0.864367
+PSE,svm,21,0.859714
+PSE,svm,22,0.750618
+PSE,svm,23,0.911807
+PSE,svm,24,0.863769
+PSE,rf,0,0.872346
+PSE,rf,1,0.865285
+PSE,rf,2,0.83463
+PSE,rf,3,0.917915
+PSE,rf,4,0.902138
+PSE,rf,5,0.857823
+PSE,rf,6,0.882907
+PSE,rf,7,0.840283
+PSE,rf,8,0.921477
+PSE,rf,9,0.927131
+PSE,rf,10,0.891541
+PSE,rf,11,0.851334
+PSE,rf,12,0.826905
+PSE,rf,13,0.904519
+PSE,rf,14,0.929133
+PSE,rf,15,0.867711
+PSE,rf,16,0.940308
+PSE,rf,17,0.859895
+PSE,rf,18,0.871176
+PSE,rf,19,0.874283
+PSE,rf,20,0.852152
+PSE,rf,21,0.889541
+PSE,rf,22,0.813182
+PSE,rf,23,0.922077
+PSE,rf,24,0.918164
+ECFP 78 bits (width-matched),svm,0,0.882398
+ECFP 78 bits (width-matched),svm,1,0.825197
+ECFP 78 bits (width-matched),svm,2,0.756507
+ECFP 78 bits (width-matched),svm,3,0.887615
+ECFP 78 bits (width-matched),svm,4,0.907572
+ECFP 78 bits (width-matched),svm,5,0.868584
+ECFP 78 bits (width-matched),svm,6,0.821561
+ECFP 78 bits (width-matched),svm,7,0.789443
+ECFP 78 bits (width-matched),svm,8,0.871092
+ECFP 78 bits (width-matched),svm,9,0.898643
+ECFP 78 bits (width-matched),svm,10,0.862531
+ECFP 78 bits (width-matched),svm,11,0.841428
+ECFP 78 bits (width-matched),svm,12,0.773302
+ECFP 78 bits (width-matched),svm,13,0.868038
+ECFP 78 bits (width-matched),svm,14,0.891463
+ECFP 78 bits (width-matched),svm,15,0.844645
+ECFP 78 bits (width-matched),svm,16,0.914116
+ECFP 78 bits (width-matched),svm,17,0.806165
+ECFP 78 bits (width-matched),svm,18,0.821091
+ECFP 78 bits (width-matched),svm,19,0.852832
+ECFP 78 bits (width-matched),svm,20,0.87171
+ECFP 78 bits (width-matched),svm,21,0.863131
+ECFP 78 bits (width-matched),svm,22,0.786062
+ECFP 78 bits (width-matched),svm,23,0.828014
+ECFP 78 bits (width-matched),svm,24,0.889352
+ECFP 78 bits (width-matched),rf,0,0.897321
+ECFP 78 bits (width-matched),rf,1,0.841542
+ECFP 78 bits (width-matched),rf,2,0.766323
+ECFP 78 bits (width-matched),rf,3,0.879726
+ECFP 78 bits (width-matched),rf,4,0.908881
+ECFP 78 bits (width-matched),rf,5,0.879217
+ECFP 78 bits (width-matched),rf,6,0.829304
+ECFP 78 bits (width-matched),rf,7,0.764687
+ECFP 78 bits (width-matched),rf,8,0.887215
+ECFP 78 bits (width-matched),rf,9,0.924731
+ECFP 78 bits (width-matched),rf,10,0.867093
+ECFP 78 bits (width-matched),rf,11,0.84141
+ECFP 78 bits (width-matched),rf,12,0.742002
+ECFP 78 bits (width-matched),rf,13,0.875109
+ECFP 78 bits (width-matched),rf,14,0.90438
+ECFP 78 bits (width-matched),rf,15,0.861604
+ECFP 78 bits (width-matched),rf,16,0.911844
+ECFP 78 bits (width-matched),rf,17,0.821961
+ECFP 78 bits (width-matched),rf,18,0.835932
+ECFP 78 bits (width-matched),rf,19,0.867419
+ECFP 78 bits (width-matched),rf,20,0.8758
+ECFP 78 bits (width-matched),rf,21,0.858441
+ECFP 78 bits (width-matched),rf,22,0.780155
+ECFP 78 bits (width-matched),rf,23,0.863621
+ECFP 78 bits (width-matched),rf,24,0.914105
+ECFP 256 bits (authors'),svm,0,0.895449
+ECFP 256 bits (authors'),svm,1,0.876723
+ECFP 256 bits (authors'),svm,2,0.837138
+ECFP 256 bits (authors'),svm,3,0.947742
+ECFP 256 bits (authors'),svm,4,0.92295
+ECFP 256 bits (authors'),svm,5,0.889887
+ECFP 256 bits (authors'),svm,6,0.882052
+ECFP 256 bits (authors'),svm,7,0.837647
+ECFP 256 bits (authors'),svm,8,0.905155
+ECFP 256 bits (authors'),svm,9,0.902576
+ECFP 256 bits (authors'),svm,10,0.904482
+ECFP 256 bits (authors'),svm,11,0.824233
+ECFP 256 bits (authors'),svm,12,0.829177
+ECFP 256 bits (authors'),svm,13,0.885379
+ECFP 256 bits (authors'),svm,14,0.93451
+ECFP 256 bits (authors'),svm,15,0.881289
+ECFP 256 bits (authors'),svm,16,0.921968
+ECFP 256 bits (authors'),svm,17,0.848771
+ECFP 256 bits (authors'),svm,18,0.899008
+ECFP 256 bits (authors'),svm,19,0.907097
+ECFP 256 bits (authors'),svm,20,0.895958
+ECFP 256 bits (authors'),svm,21,0.896794
+ECFP 256 bits (authors'),svm,22,0.831322
+ECFP 256 bits (authors'),svm,23,0.892795
+ECFP 256 bits (authors'),svm,24,0.907141
+ECFP 256 bits (authors'),rf,0,0.916061
+ECFP 256 bits (authors'),rf,1,0.872104
+ECFP 256 bits (authors'),rf,2,0.835466
+ECFP 256 bits (authors'),rf,3,0.940199
+ECFP 256 bits (authors'),rf,4,0.927348
+ECFP 256 bits (authors'),rf,5,0.894013
+ECFP 256 bits (authors'),rf,6,0.883579
+ECFP 256 bits (authors'),rf,7,0.839956
+ECFP 256 bits (authors'),rf,8,0.93042
+ECFP 256 bits (authors'),rf,9,0.943151
+ECFP 256 bits (authors'),rf,10,0.910971
+ECFP 256 bits (authors'),rf,11,0.847572
+ECFP 256 bits (authors'),rf,12,0.816235
+ECFP 256 bits (authors'),rf,13,0.895358
+ECFP 256 bits (authors'),rf,14,0.95127
+ECFP 256 bits (authors'),rf,15,0.895867
+ECFP 256 bits (authors'),rf,16,0.929112
+ECFP 256 bits (authors'),rf,17,0.849953
+ECFP 256 bits (authors'),rf,18,0.901973
+ECFP 256 bits (authors'),rf,19,0.924122
+ECFP 256 bits (authors'),rf,20,0.902119
+ECFP 256 bits (authors'),rf,21,0.89952
+ECFP 256 bits (authors'),rf,22,0.820198
+ECFP 256 bits (authors'),rf,23,0.92355
+ECFP 256 bits (authors'),rf,24,0.922656
+ECFP 2048 bits,svm,0,0.894031
+ECFP 2048 bits,svm,1,0.827542
+ECFP 2048 bits,svm,2,0.839901
+ECFP 2048 bits,svm,3,0.920151
+ECFP 2048 bits,svm,4,0.904991
+ECFP 2048 bits,svm,5,0.868329
+ECFP 2048 bits,svm,6,0.872419
+ECFP 2048 bits,svm,7,0.825796
+ECFP 2048 bits,svm,8,0.883816
+ECFP 2048 bits,svm,9,0.897489
+ECFP 2048 bits,svm,10,0.906264
+ECFP 2048 bits,svm,11,0.821688
+ECFP 2048 bits,svm,12,0.815726
+ECFP 2048 bits,svm,13,0.871783
+ECFP 2048 bits,svm,14,0.921159
+ECFP 2048 bits,svm,15,0.860641
+ECFP 2048 bits,svm,16,0.904591
+ECFP 2048 bits,svm,17,0.831104
+ECFP 2048 bits,svm,18,0.870608
+ECFP 2048 bits,svm,19,0.88828
+ECFP 2048 bits,svm,20,0.892213
+ECFP 2048 bits,svm,21,0.853315
+ECFP 2048 bits,svm,22,0.805838
+ECFP 2048 bits,svm,23,0.897266
+ECFP 2048 bits,svm,24,0.915115
+ECFP 2048 bits,rf,0,0.893976
+ECFP 2048 bits,rf,1,0.841975
+ECFP 2048 bits,rf,2,0.852334
+ECFP 2048 bits,rf,3,0.924549
+ECFP 2048 bits,rf,4,0.924804
+ECFP 2048 bits,rf,5,0.85746
+ECFP 2048 bits,rf,6,0.880798
+ECFP 2048 bits,rf,7,0.81998
+ECFP 2048 bits,rf,8,0.907027
+ECFP 2048 bits,rf,9,0.920058
+ECFP 2048 bits,rf,10,0.898139
+ECFP 2048 bits,rf,11,0.84001
+ECFP 2048 bits,rf,12,0.802058
+ECFP 2048 bits,rf,13,0.891486
+ECFP 2048 bits,rf,14,0.939074
+ECFP 2048 bits,rf,15,0.873219
+ECFP 2048 bits,rf,16,0.920296
+ECFP 2048 bits,rf,17,0.834357
+ECFP 2048 bits,rf,18,0.890261
+ECFP 2048 bits,rf,19,0.919821
+ECFP 2048 bits,rf,20,0.881089
+ECFP 2048 bits,rf,21,0.894812
+ECFP 2048 bits,rf,22,0.816799
+ECFP 2048 bits,rf,23,0.905264
+ECFP 2048 bits,rf,24,0.925687
+MACCS keys,svm,0,0.902901
+MACCS keys,svm,1,0.888306
+MACCS keys,svm,2,0.817071
+MACCS keys,svm,3,0.891195
+MACCS keys,svm,4,0.91717
+MACCS keys,svm,5,0.884797
+MACCS keys,svm,6,0.903065
+MACCS keys,svm,7,0.854315
+MACCS keys,svm,8,0.889705
+MACCS keys,svm,9,0.895847
+MACCS keys,svm,10,0.902901
+MACCS keys,svm,11,0.883107
+MACCS keys,svm,12,0.816381
+MACCS keys,svm,13,0.887996
+MACCS keys,svm,14,0.909829
+MACCS keys,svm,15,0.891759
+MACCS keys,svm,16,0.952814
+MACCS keys,svm,17,0.825124
+MACCS keys,svm,18,0.835255
+MACCS keys,svm,19,0.890305
+MACCS keys,svm,20,0.894903
+MACCS keys,svm,21,0.883379
+MACCS keys,svm,22,0.807674
+MACCS keys,svm,23,0.896666
+MACCS keys,svm,24,0.909179
+MACCS keys,rf,0,0.92075
+MACCS keys,rf,1,0.893123
+MACCS keys,rf,2,0.870856
+MACCS keys,rf,3,0.924622
+MACCS keys,rf,4,0.944343
+MACCS keys,rf,5,0.912553
+MACCS keys,rf,6,0.920187
+MACCS keys,rf,7,0.872473
+MACCS keys,rf,8,0.915007
+MACCS keys,rf,9,0.939453
+MACCS keys,rf,10,0.936091
+MACCS keys,rf,11,0.889796
+MACCS keys,rf,12,0.873237
+MACCS keys,rf,13,0.922495
+MACCS keys,rf,14,0.945082
+MACCS keys,rf,15,0.903428
+MACCS keys,rf,16,0.960721
+MACCS keys,rf,17,0.875945
+MACCS keys,rf,18,0.906968
+MACCS keys,rf,19,0.907007
+MACCS keys,rf,20,0.918642
+MACCS keys,rf,21,0.908772
+MACCS keys,rf,22,0.859314
+MACCS keys,rf,23,0.945525
+MACCS keys,rf,24,0.913437
+RDKit descriptors (12),svm,0,0.878726
+RDKit descriptors (12),svm,1,0.784748
+RDKit descriptors (12),svm,2,0.817362
+RDKit descriptors (12),svm,3,0.916188
+RDKit descriptors (12),svm,4,0.888523
+RDKit descriptors (12),svm,5,0.823815
+RDKit descriptors (12),svm,6,0.890196
+RDKit descriptors (12),svm,7,0.804566
+RDKit descriptors (12),svm,8,0.869565
+RDKit descriptors (12),svm,9,0.889262
+RDKit descriptors (12),svm,10,0.914225
+RDKit descriptors (12),svm,11,0.807292
+RDKit descriptors (12),svm,12,0.693871
+RDKit descriptors (12),svm,13,0.8752
+RDKit descriptors (12),svm,14,0.934798
+RDKit descriptors (12),svm,15,0.87978
+RDKit descriptors (12),svm,16,0.895794
+RDKit descriptors (12),svm,17,0.831249
+RDKit descriptors (12),svm,18,0.866509
+RDKit descriptors (12),svm,19,0.8481
+RDKit descriptors (12),svm,20,0.8443
+RDKit descriptors (12),svm,21,0.855169
+RDKit descriptors (12),svm,22,0.793278
+RDKit descriptors (12),svm,23,0.889014
+RDKit descriptors (12),svm,24,0.874774
+RDKit descriptors (12),rf,0,0.89025
+RDKit descriptors (12),rf,1,0.840243
+RDKit descriptors (12),rf,2,0.828468
+RDKit descriptors (12),rf,3,0.892686
+RDKit descriptors (12),rf,4,0.903283
+RDKit descriptors (12),rf,5,0.8738
+RDKit descriptors (12),rf,6,0.885052
+RDKit descriptors (12),rf,7,0.815127
+RDKit descriptors (12),rf,8,0.894431
+RDKit descriptors (12),rf,9,0.897741
+RDKit descriptors (12),rf,10,0.929166
+RDKit descriptors (12),rf,11,0.815563
+RDKit descriptors (12),rf,12,0.807838
+RDKit descriptors (12),rf,13,0.87789
+RDKit descriptors (12),rf,14,0.917893
+RDKit descriptors (12),rf,15,0.881216
+RDKit descriptors (12),rf,16,0.915824
+RDKit descriptors (12),rf,17,0.834176
+RDKit descriptors (12),rf,18,0.865009
+RDKit descriptors (12),rf,19,0.87509
+RDKit descriptors (12),rf,20,0.88567
+RDKit descriptors (12),rf,21,0.85566
+RDKit descriptors (12),rf,22,0.794805
+RDKit descriptors (12),rf,23,0.912298
+RDKit descriptors (12),rf,24,0.902107
+8 counts,svm,0,0.8451
+8 counts,svm,1,0.776016
+8 counts,svm,2,0.703832
+8 counts,svm,3,0.86782
+8 counts,svm,4,0.907572
+8 counts,svm,5,0.825923
+8 counts,svm,6,0.856787
+8 counts,svm,7,0.719354
+8 counts,svm,8,0.835793
+8 counts,svm,9,0.909486
+8 counts,svm,10,0.877399
+8 counts,svm,11,0.761488
+8 counts,svm,12,0.683874
+8 counts,svm,13,0.852152
+8 counts,svm,14,0.909378
+8 counts,svm,15,0.836938
+8 counts,svm,16,0.894376
+8 counts,svm,17,0.726261
+8 counts,svm,18,0.837066
+8 counts,svm,19,0.846416
+8 counts,svm,20,0.861713
+8 counts,svm,21,0.848371
+8 counts,svm,22,0.690617
+8 counts,svm,23,0.88018
+8 counts,svm,24,0.865646
+8 counts,rf,0,0.870238
+8 counts,rf,1,0.82231
+8 counts,rf,2,0.776956
+8 counts,rf,3,0.867511
+8 counts,rf,4,0.897103
+8 counts,rf,5,0.846281
+8 counts,rf,6,0.860059
+8 counts,rf,7,0.784608
+8 counts,rf,8,0.870111
+8 counts,rf,9,0.889172
+8 counts,rf,10,0.896594
+8 counts,rf,11,0.82905
+8 counts,rf,12,0.751781
+8 counts,rf,13,0.863876
+8 counts,rf,14,0.884607
+8 counts,rf,15,0.846172
+8 counts,rf,16,0.900938
+8 counts,rf,17,0.785808
+8 counts,rf,18,0.833699
+8 counts,rf,19,0.857957
+8 counts,rf,20,0.882252
+8 counts,rf,21,0.870456
+8 counts,rf,22,0.749237
+8 counts,rf,23,0.902537
+8 counts,rf,24,0.877012

@@ -57,3 +57,24 @@ def test_cli_registers_the_subcommand():
     parser = cli.build_parser() if hasattr(cli, "build_parser") else None
     assert parser is not None
     assert parser.parse_args(["focused-comparison"]).func is cli._focused_comparison
+
+
+def test_bland_altman_bias_and_limits():
+    from analysis_features.focused_comparison import bland_altman
+
+    a = np.array([0.80, 0.82, 0.84, 0.86])
+    b = np.array([0.78, 0.78, 0.80, 0.80])           # differences 0.02, 0.04, 0.04, 0.06
+    r = bland_altman(a, b)
+    assert abs(r["bias"] - 0.04) < 1e-12
+    sd = np.std([0.02, 0.04, 0.04, 0.06], ddof=1)
+    assert abs(r["loa_high"] - (0.04 + 1.96 * sd)) < 1e-12
+    assert abs(r["loa_low"] - (0.04 - 1.96 * sd)) < 1e-12
+    assert r["share_a_better"] == 1.0
+
+
+def test_bland_altman_identical_methods_have_zero_bias():
+    from analysis_features.focused_comparison import bland_altman
+
+    x = np.linspace(0.7, 0.9, 25)
+    r = bland_altman(x, x)
+    assert r["bias"] == 0 and r["loa_low"] == 0 and r["loa_high"] == 0 and r["share_a_better"] == 0
