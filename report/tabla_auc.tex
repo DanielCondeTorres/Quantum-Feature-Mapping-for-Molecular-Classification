@@ -1,0 +1,21 @@
+\begin{tabular}{llrcc}
+\toprule
+Método & tipo & columnas & SVM & Random forest \\
+\midrule
+MACCS & clásico & 167 & 0,882 $\pm$ 0,003 & 0,912 $\pm$ 0,001 \\
+ECFP 256 bits (clásico de los autores) & clásico & 256 & 0,888 $\pm$ 0,007 & 0,894 $\pm$ 0,006 \\
+ECFP 2048 bits & clásico & 2048 & 0,873 $\pm$ 0,004 & 0,882 $\pm$ 0,006 \\
+57 parámetros de PSE sin circuito & control & 57 & 0,837 $\pm$ 0,006 & 0,895 $\pm$ 0,004 \\
+12 descriptores RDKit & clásico & 12 & 0,855 $\pm$ 0,006 & 0,871 $\pm$ 0,003 \\
+\textbf{PSE (propuesta)} & circuito & 78 & 0,845 $\pm$ 0,005 & 0,880 $\pm$ 0,005 \\
+CBE (esqueleto conectado) & circuito & 78 & 0,835 $\pm$ 0,005 & 0,881 $\pm$ 0,003 \\
+ECFP 78 bits (mismo ancho) & clásico & 78 & 0,850 $\pm$ 0,002 & 0,855 $\pm$ 0,006 \\
+Núcleo del scaffold & circuito & 78 & 0,829 $\pm$ 0,005 & 0,857 $\pm$ 0,005 \\
+8 conteos simples & clásico & 8 & 0,824 $\pm$ 0,004 & 0,850 $\pm$ 0,003 \\
+TPSA conectado & circuito & 78 & 0,816 $\pm$ 0,007 & 0,857 $\pm$ 0,008 \\
+Canónico + cola resumen & circuito & 78 & 0,801 $\pm$ 0,010 & 0,845 $\pm$ 0,010 \\
+Ángulos canónicos sin circuito & control & 78 & 0,798 $\pm$ 0,009 & 0,847 $\pm$ 0,008 \\
+Átomos centrales & circuito & 78 & 0,783 $\pm$ 0,007 & 0,841 $\pm$ 0,003 \\
+Circuito de los autores (orden canónico) & circuito & 78 & 0,749 $\pm$ 0,008 & 0,775 $\pm$ 0,012 \\
+\bottomrule
+\end{tabular}

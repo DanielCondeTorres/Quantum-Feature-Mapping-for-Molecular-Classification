@@ -1,0 +1,222 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,booktabs,xcolor,microtype,amsmath}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption,float}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+
+\definecolor{pse}{HTML}{009E73}
+\definecolor{circ}{HTML}{0072B2}
+\definecolor{clas}{HTML}{D55E00}
+
+\newtcolorbox{idea}[1][]{colback=blue!4,colframe=circ,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,title={#1},fonttitle=\bfseries,coltitle=white}
+\newtcolorbox{aviso}[1][]{colback=orange!7,colframe=clas,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,title={#1},fonttitle=\bfseries,coltitle=white}
+
+\title{\textbf{¿Ayuda poner química dentro del circuito cuántico?}\\[2pt]
+\large Informe de resultados en lenguaje llano\\[-2pt]
+\normalsize Clasificación de moléculas BBBP (permeabilidad de la barrera hematoencefálica) --- QAMP 2026/2027}
+\author{}
+\date{31 de diciembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-2.2em}
+
+\begin{tcolorbox}[colback=gray!6,colframe=gray!50,boxrule=0.5pt,arc=2pt]
+\textbf{En una página}
+\begin{itemize}
+\item Partimos de un circuito de 12 qubits que codifica una molécula. Los autores colocan los átomos \emph{en el orden en que aparecen en el fichero}. Nosotros proponemos \textbf{PSE}: cada qubit tiene un papel químico fijo (amina básica, donante de enlace de H, aromático\ldots).
+\item \textbf{Una parte del buen resultado inicial era un artefacto.} El orden de los átomos del fichero original \emph{contiene información sobre la etiqueta}. Con un orden canónico (el mismo para cualquier forma de escribir la molécula) el AUC baja de 0,889 a 0,801, y a 0,749 con el circuito tal como lo construyeron los autores.
+\item Con un orden que no depende de cómo se escribe el SMILES, \textbf{PSE llega a 0,845 (SVM) y 0,880 (random forest)}. Gana con claridad al circuito de los autores (+0,09 de AUC) y a elegir los átomos «más centrales» (+0,04 a +0,07).
+\item \textbf{PSE no se distingue} de otras variantes con químicas parecidas (CBE, núcleo del scaffold, TPSA conectado) y \textbf{pierde} frente a clásicos simples: ECFP de 256 bits (el clásico de los autores) y MACCS.
+\item La ventaja de PSE sobre el orden canónico con la cola resumen (+0,037) \textbf{no sobrevive} a corregir por 14 comparaciones.
+\item Dos de los tests (Wilcoxon y Friedman) son optimistas. Nos fiamos del bootstrap por scaffolds.
+\end{itemize}
+\end{tcolorbox}
+
+%--------------------------------------------------------------------
+\section{Qué estamos intentando hacer}
+
+Queremos predecir si una molécula atraviesa la barrera hematoencefálica (sí o no) usando un circuito cuántico de 12 qubits. El circuito no se entrena. Se usa como \emph{generador de características}: se prepara el estado, se miden 78 números (12 valores $\langle Z_i\rangle$ y 66 correlaciones $\langle Z_iZ_j\rangle$) y esos 78 números van a un clasificador clásico (SVM o random forest).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/paper/fig1_method.pdf}
+\caption{Esquema del método. A: se elige un esqueleto conectado de 10 átomos. B: cada átomo es una rotación $R_y$ en su qubit y cada enlace del esqueleto es una puerta $R_{xx}$. Los 2 qubits restantes (naranja) resumen la molécula entera. C: se miden 78 momentos y los clasifica un SVM.}
+\end{figure}
+
+La pregunta del trabajo es: \textbf{¿qué hay que cambiar en este circuito para que la química ayude de verdad?} Hemos probado tres cosas:
+
+\begin{itemize}
+\item \textbf{Orden de los átomos.} Qué átomo va a qué qubit.
+\item \textbf{PSE.} Cada qubit tiene un papel químico fijo (qubit 0 = amina básica, 1 = donante de enlace de H, 2 = aceptor, 3 = lipófilo, \ldots). Si el papel no existe en la molécula, el qubit queda inactivo.
+\item \textbf{Comparación justa} con otros métodos, incluidos métodos clásicos sin circuito.
+\end{itemize}
+
+\begin{idea}[Cómo se lee un AUC]
+El AUC mide si el modelo ordena bien las moléculas: 0,5 es azar y 1,0 es perfecto. Una diferencia de 0,01 es pequeña y de 0,05 es grande. Aquí todas las cifras son AUC con \textbf{folds por scaffold}: las moléculas con el mismo esqueleto nunca están a la vez en entrenamiento y en test, para que el modelo no gane por reconocer familias ya vistas.
+\end{idea}
+
+%--------------------------------------------------------------------
+\section{Los datos}
+
+Partimos del fichero BBBP completo (2050 filas) y lo limpiamos con un script reproducible (\texttt{python -m analysis\_features clean}): se descartan SMILES inválidos, se resuelven las sales, y se quitan las moléculas con etiquetas contradictorias y los duplicados. Quedan \textbf{1955 moléculas}, con un 76\,\% de permeables. Eso importa a la hora de leer el AUC: un modelo que dijera «permeable» siempre acertaría un 76\,\% de las veces.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figs/f1_limpieza.pdf}
+\caption{Del CSV original a las 1955 moléculas. Ejemplo de etiqueta contradictoria: el propranolol aparece como 0 y como 1.}
+\end{figure}
+
+%--------------------------------------------------------------------
+\section{El orden de los átomos: de dónde venía parte del resultado}
+
+En el circuito de los autores, \emph{el átomo $k$ del SMILES va al qubit $k$}. Pero el orden de un SMILES depende de cómo se escribió. El fichero BBBP depositado tiene un orden concreto, y ese orden resulta estar relacionado con la etiqueta: \textbf{el número de fila de la molécula, por sí solo, ya separa permeables de no permeables}. Si el circuito lee los átomos en ese orden, el clasificador se aprovecha de algo que una molécula nueva no tendría.
+
+La solución es usar un orden \textbf{canónico}: el mismo para cualquier forma de escribir la misma molécula. Esto reduce el AUC. La reducción es la medida de cuánto había de artefacto.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/f2_orden.pdf}
+\caption{Mismo circuito, mismas moléculas, mismos folds. Solo cambia el orden de los átomos. Las barras rayadas son resultados con el orden depositado (con fuga) y no sirven como evidencia.}
+\end{figure}
+
+Hay un segundo punto. Revisando el cuaderno de los autores vimos que su circuito es \emph{más débil} que la versión que habíamos usado como referencia: los dos qubits resumen no son un resumen químico, sino sumas alternas de electronegatividades. Reconstruido tal cual, su circuito da \textbf{0,749} con orden canónico (y 0,854 con el orden depositado). La Figura~\ref{fig:bloques} muestra la consecuencia más importante.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/f7_bloques.pdf}
+\caption{AUC según qué columnas se usan. Con la cola resumen de este trabajo, los 2 qubits resumen solos (0,784) casi igualan a los 78 momentos (0,801). Con la cola del circuito de los autores no ocurre (0,630 frente a 0,749).}
+\label{fig:bloques}
+\end{figure}
+
+\begin{aviso}[Qué significa esto para el artículo]
+La frase «dos qubits resumen reproducen todo el mapa» es cierta \emph{solo} para la cola resumen que usamos nosotros, no para el circuito tal como lo construyeron los autores. El resumen, el README y el suplemento ya lo dicen. \textbf{El abstract y la Discusión todavía no se han reescrito} para reflejarlo.
+\end{aviso}
+
+%--------------------------------------------------------------------
+\section{Una comparación justa de 15 métodos}
+
+Para saber si PSE aporta algo, hay que compararlo con otras formas de representar la molécula \emph{con las mismas reglas}:
+
+\begin{itemize}
+\item \textbf{Mismos datos y folds}: 1955 moléculas, folds por scaffold, 5 semillas (25 particiones en total).
+\item \textbf{Dos clasificadores} fijados de antemano (SVM y random forest), siempre los dos, sin elegir el mejor después.
+\item \textbf{Solo métodos invariantes}: si renumeramos los átomos de la molécula, las características no deben cambiar. Lo hemos medido, no supuesto.
+\item \textbf{Métodos de tres tipos}: circuitos (7), clásicos (6) y controles (2) que usan los mismos parámetros del circuito pero sin circuito.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/f6_invarianza.pdf}
+\caption{Comprobación de invarianza: cuánto cambian las características al renumerar los átomos. Los 15 métodos cambian como mucho $10^{-15}$ (ruido numérico). El control negativo, un circuito que lee el orden depositado, cambia un 82\,\%: el test sabe fallar.}
+\end{figure}
+
+\subsection{Resultados}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/f3_ranking.pdf}
+\caption{AUC de cada método con SVM (hueco) y random forest (lleno), ordenados por la media de ambos. Las desviaciones entre semillas son de 0,002--0,01: mucho menores que las diferencias entre los métodos de arriba y de abajo.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{AUC medio $\pm$ desviación entre 5 semillas.}
+\input{tabla_auc.tex}
+\end{table}
+
+%--------------------------------------------------------------------
+\section{¿Quién gana a quién? Tests estadísticos}
+
+Un AUC más alto no basta. Con 1955 moléculas hay ruido, y distintos folds dan números distintos. Usamos \textbf{PSE como referencia} y, para cada otro método, calculamos la diferencia de AUC con un intervalo del 95\,\% por \textbf{bootstrap pareado por scaffolds}: se remuestrean familias enteras de moléculas, porque dentro de un scaffold las moléculas se parecen. Con 14 comparaciones, el $p$ se corrige con \textbf{Holm}: si no se corrigiera, a veces saldría «significativo» solo por azar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/f4_bosque.pdf}
+\caption{Diferencia de AUC entre PSE y cada método (positivo = gana PSE), con su intervalo al 95\,\%. Si el intervalo cruza el cero, no se puede afirmar quién es mejor.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figs/f8_veredicto.pdf}
+\caption{El mismo resultado en forma de tabla de veredictos.}
+\end{figure}
+
+Lo que se puede afirmar:
+
+\begin{enumerate}
+\item \textcolor{pse}{\textbf{PSE gana}} al circuito de los autores (+0,09) y a los átomos centrales (+0,04 a +0,07), con los dos clasificadores.
+\item \textbf{PSE no se distingue} de CBE, del núcleo del scaffold, del TPSA conectado, de los 12 descriptores, de ECFP de 78 bits ni de los 8 conteos. Los intervalos incluyen el cero.
+\item \textcolor{clas}{\textbf{Pierden frente a clásicos}}: ECFP de 256 bits (con SVM) y MACCS (con SVM y con random forest). \textbf{Esto debe decirse en el artículo.}
+\item \textbf{Los 57 parámetros de PSE sin circuito} igualan al circuito con SVM, y con random forest lo mejoran (+0,018, Holm $p=0{,}022$). Esto cuestiona que el circuito en sí aporte algo.
+\item La ventaja de +0,037 sobre el orden canónico con la cola resumen, que parecía clara, \textbf{ya no es significativa} (Holm $p=0{,}19$ con SVM y $0{,}34$ con random forest).
+\end{enumerate}
+
+%--------------------------------------------------------------------
+\section{Cuidado con los tests que parecen demasiado buenos}
+
+Hicimos también un test de Wilcoxon sobre los 25 AUC (uno por fold y semilla) y un test de Friedman sobre los 15 métodos a la vez. Los dos dan $p$ muy pequeños, de $10^{-44}$ en el caso de Friedman. Pero esos 25 valores \emph{no son independientes}: las 5 semillas reparten las mismas 1955 moléculas, y los modelos comparten datos de entrenamiento. Por eso estos tests exageran la certeza.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figs/f5_p_valores.pdf}
+\caption{Cada punto es una comparación frente a PSE. En la zona roja, Wilcoxon dice «significativo» y el bootstrap por scaffolds no se atreve a decirlo. Por ejemplo, PSE contra «canónico + cola resumen»: Wilcoxon da $p<10^{-4}$ y el bootstrap, 0,19.}
+\end{figure}
+
+\begin{idea}[Regla que seguimos]
+Solo damos una diferencia por buena cuando el bootstrap por scaffolds y Wilcoxon coinciden. El bootstrap es el más prudente de los dos y es el que da los intervalos de las figuras.
+\end{idea}
+
+%--------------------------------------------------------------------
+\section{Conclusiones}
+
+\textbf{Lo que podemos decir con seguridad}
+\begin{itemize}
+\item El orden de átomos del CSV original inflaba el resultado. Con orden canónico los números bajan y son los que valen.
+\item Un orden con sentido químico (PSE) mejora al circuito de los autores y a un orden «centrado» sin química, con todo el protocolo igual.
+\item El resultado es invariante a cómo se escribe la molécula, y lo hemos medido.
+\end{itemize}
+
+\textbf{Lo que no podemos decir}
+\begin{itemize}
+\item Que PSE sea mejor que cualquier otra variante con química (CBE, núcleo del scaffold, TPSA conectado): no se distinguen.
+\item Que el circuito aporte algo respecto a sus propios parámetros: con random forest, los 57 parámetros sin circuito son mejores.
+\item Que un circuito de 12 qubits supere a un clásico sencillo: ECFP de 256 bits y MACCS le ganan.
+\end{itemize}
+
+\textbf{Qué falta}
+\begin{itemize}
+\item Reescribir el abstract y la Discusión, con las cifras de este informe.
+\item Llevar la comparación de 15 métodos al suplemento del artículo (hoy solo está en el README, sección 4.11, y en la Figura 20).
+\item Repetir la comparación en un segundo conjunto (BACE o ClinTox) para ver si el orden se mantiene.
+\end{itemize}
+
+%--------------------------------------------------------------------
+\section*{Glosario}
+\begin{description}[leftmargin=3.5cm,labelwidth=3.2cm,style=nextline,itemsep=1pt]
+\item[AUC] Área bajo la curva ROC. 0,5 es azar y 1 es perfecto.
+\item[Scaffold] Esqueleto de anillos de una molécula. Los folds por scaffold evitan que moléculas casi iguales estén en entrenamiento y en test.
+\item[SVM / RF] Dos clasificadores clásicos: máquina de vectores soporte (núcleo RBF, $C=10$) y bosque aleatorio (500 árboles).
+\item[ECFP, MACCS] Huellas moleculares clásicas: ECFP marca fragmentos alrededor de cada átomo y MACCS usa 167 preguntas químicas fijas.
+\item[Invariante] Una característica que no cambia al renumerar los átomos de la molécula.
+\item[Bootstrap por scaffolds] Se remuestrean familias enteras de moléculas para estimar cuánto cambiaría la diferencia con otros datos.
+\item[Holm] Corrección que mantiene bajo el riesgo de falsos positivos al hacer varias comparaciones.
+\end{description}
+
+\section*{Cómo reproducir}
+\begin{verbatim}
+python -m analysis_features invariant-comparison     # tablas y figura 20
+python -m analysis_features faithful-original        # circuito de los autores
+PYTHONPATH=. python report/make_figures.py           # las figuras de este informe
+cd report && pdflatex informe.tex                    # este PDF
+\end{verbatim}
+\end{document}
