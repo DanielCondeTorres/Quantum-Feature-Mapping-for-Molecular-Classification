@@ -1,0 +1,23 @@
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{AUC} & \multicolumn{2}{c}{vs PSE} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Method & type & SVM & RF & SVM & RF \\
+\midrule
+MACCS & classical & 0.882 & 0.912 & \textbf{other} & \textbf{other} \\
+ECFP 256 bits & classical & 0.888 & 0.894 & \textbf{other} & tie \\
+ECFP 2048 bits & classical & 0.873 & 0.882 & tie & tie \\
+PSE 57 params, no circuit & control & 0.837 & 0.895 & tie & \textbf{other} \\
+12 RDKit descriptors & classical & 0.855 & 0.871 & tie & tie \\
+\textbf{PSE} & circuit & 0.845 & 0.880 & -- & -- \\
+CBE & circuit & 0.835 & 0.881 & tie & tie \\
+ECFP 78 bits & classical & 0.850 & 0.855 & tie & tie \\
+Scaffold core & circuit & 0.829 & 0.857 & tie & tie \\
+8 simple counts & classical & 0.824 & 0.850 & tie & tie \\
+Connected TPSA & circuit & 0.816 & 0.857 & tie & tie \\
+Canonical + summary tail & circuit & 0.801 & 0.845 & tie & tie \\
+Gate angles, no circuit & control & 0.798 & 0.847 & tie & tie \\
+Central atoms & circuit & 0.783 & 0.841 & PSE & PSE \\
+Authors' circuit & circuit & 0.749 & 0.775 & PSE & PSE \\
+\bottomrule
+\end{tabular}

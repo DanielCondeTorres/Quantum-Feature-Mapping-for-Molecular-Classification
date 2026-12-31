@@ -1,0 +1,117 @@
+% Short, plain-language comparison paper. Every number comes from results/paper/*.csv
+% via make_paper_figures.py (figures, table). Build: pdflatex comparison.tex (twice).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,textcomp}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{pfigs/}}
+
+\begin{document}
+\title{Does Chemistry in a Quantum Feature Map Help?\\
+\Large A Like-for-Like Comparison on BBB Permeability}
+\author{\IEEEauthorblockN{QAMP 2026/2027 team}
+\IEEEauthorblockA{Quantum-Feature-Mapping-for-Molecular-Classification}}
+\maketitle
+
+\begin{abstract}
+A 12-qubit circuit turns a molecule into 78 numbers that a classical classifier reads.
+We ask a simple question: if we give the qubits a fixed chemical meaning (PSE), does it beat
+other ways of encoding the molecule?
+We compare 15 methods on the same 1955 molecules, the same scaffold-grouped folds and the same two classifiers,
+and we check that every method gives the same output however the molecule is written.
+\textbf{PSE clearly beats the original circuit ($+0.09$ AUC) but is tied with the other chemistry-aware circuits,
+and is beaten by two simple classical fingerprints (ECFP-256, MACCS).}
+Part of the original circuit's score was a label leak from the order of the atoms in the data file.
+\end{abstract}
+
+\section{The question in one paragraph}
+The original circuit puts atom $k$ of the SMILES string on qubit $k$.
+We changed what each qubit \emph{means}: in PSE, qubit 0 is always the basic amine, qubit 1 a hydrogen-bond donor,
+qubit 2 an acceptor, and so on. Whether this helps is easy to claim and hard to show, because three things can
+fool us: the order of atoms in the data file, comparing against weak baselines, and noisy statistics.
+This paper removes all three, and keeps the setup as simple as possible.
+
+\section{How the comparison is made}
+\textbf{Data.} 1955 cleaned BBBP molecules (1494 permeable, 461 not).
+\textbf{Splits.} 5-fold, grouped by molecular scaffold (a scaffold never appears in both train and test), repeated with 5 seeds.
+\textbf{Classifiers.} An RBF-SVM and a random forest, both fixed in advance; we always report both.
+\textbf{Score.} AUC ($0.5$ = chance, $1.0$ = perfect).
+
+\textbf{Which methods.} 15 in total (Table~\ref{tab:main}): seven 78-feature circuits, six classical encodings
+(ECFP, MACCS, simple descriptors), and two \emph{controls} that feed the circuit's own parameters to a classifier with no circuit at all.
+
+\textbf{Fairness check.} Every method must give the same features if the atoms of a molecule are renumbered.
+We measured this: all 15 change by at most $10^{-15}$. A circuit that reads the file's atom order, used as a negative control,
+changes by 82\% and fails, so the test can fail.
+
+\textbf{Statistics.} For each method we compute AUC(PSE)$-$AUC(method) with a 95\% interval from a bootstrap that resamples
+whole scaffolds, and correct the 14 $p$-values with Holm. We call a difference real only if that interval, after correction, excludes zero.
+
+
+
+\section{Result 1: part of the first score was a leak}
+The deposited data file lists atoms in an order that carries information about the label.
+Feeding the circuit atoms in that order inflates the score; using a canonical order removes it (Fig.~\ref{fig:leak}).
+The same circuit, molecules and folds fall from $0.889$ to $0.801$, and to $0.749$ for the circuit exactly as the original authors built it.
+All comparisons below use the canonical order.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{leak.pdf}
+\caption{Only the atom order changes. Hatched bars are invalid (label leak).}
+\label{fig:leak}
+\end{figure}
+
+\section{Result 2: who beats whom}
+Fig.~\ref{fig:rank} shows all AUCs and Fig.~\ref{fig:forest} the differences with their uncertainty.
+Table~\ref{tab:main} gives the verdict method by method.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{ranking.pdf}
+\caption{AUC of the 15 methods. Seed-to-seed spread is only $0.002$--$0.01$.}
+\label{fig:rank}
+\end{figure}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.86\textwidth]{forest.pdf}
+\caption{Difference in AUC between PSE and each method (positive = PSE better) with 95\% scaffold-bootstrap intervals.
+Filled = significant after Holm correction. Open grey = not distinguishable from PSE.}
+\label{fig:forest}
+\end{figure*}
+
+
+
+\begin{table}[t]
+\centering\small
+\caption{AUC and verdict against PSE (scaffold bootstrap, Holm $p<0.05$). ``PSE'' = PSE better, ``other'' = the other method better.}
+\label{tab:main}
+\setlength{\tabcolsep}{3.2pt}
+\input{ptable.tex}
+\end{table}
+
+In plain words:
+\begin{enumerate}
+\item \textbf{PSE beats the original circuit} ($+0.09$) and ``central atoms'' ($+0.04$ to $+0.07$), with both classifiers.
+\item \textbf{PSE is tied} with CBE, scaffold core and connected TPSA, i.e.\ with the other circuits that also use chemistry.
+\item \textbf{PSE loses} to ECFP-256 (SVM) and MACCS (both). The ECFP-256 baseline is the original authors' own classical reference.
+\item \textbf{The circuit itself adds nothing proven.} The 57 PSE parameters fed to a classifier with no circuit tie PSE with an SVM and beat it with a random forest ($+0.018$, Holm $p=0.022$).
+\item An earlier $+0.037$ over the canonical order with a summary tail \textbf{does not survive} correction for 14 comparisons (Holm $p=0.19$ SVM, $0.34$ RF).
+\end{enumerate}
+
+\section{A warning about two other tests}
+A Wilcoxon test on the 25 fold AUCs and a Friedman test over all methods give tiny $p$-values (Friedman $p\approx10^{-44}$).
+They are over-confident: the 25 results share the same 1955 molecules and are not independent.
+For PSE versus the canonical-summary-tail circuit, Wilcoxon gives $p<10^{-4}$ but the scaffold bootstrap gives $0.19$.
+We therefore base every claim on the bootstrap.
+
+\section{What we can and cannot conclude}
+\textbf{Can:} (i) the deposited atom order leaks the label; (ii) a chemistry-based qubit assignment is better than the original
+circuit and than choosing central atoms; (iii) the result does not depend on how the SMILES is written.\\
+\textbf{Cannot:} (i) that PSE is better than other chemistry-aware encodings; (ii) that the quantum circuit adds anything beyond its
+parameters; (iii) that a 12-qubit circuit beats simple classical fingerprints.\\
+\textbf{Limits.} One dataset; the original circuit is our re-implementation read out with 78 moments, not the original 4096 probabilities;
+the two classifiers were fixed in advance but are not tuned.
+
+\section{Reproduce}
+\texttt{python -m analysis\_features invariant-comparison}, then \texttt{python report/make\_paper\_figures.py}.
+All numbers are in \texttt{results/paper/invariant\_comparison\_*.csv} and \texttt{faithful\_original.csv}.
+\end{document}
