@@ -96,6 +96,15 @@ def _faithful_original(args: argparse.Namespace) -> None:
     run()
 
 
+def _invariant_comparison(args: argparse.Namespace) -> None:
+    from .invariant_comparison import run
+    from .invariant_comparison_figure import figure
+
+    if not args.figure_only:
+        run()
+    figure()
+
+
 def _pse_quantum(args: argparse.Namespace) -> None:
     from .pse_quantum import run
     from .pse_quantum_figure import figure
@@ -399,6 +408,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="the authors' circuit exactly as their notebook builds it",
     )
     faithful.set_defaults(func=_faithful_original)
+
+    invariant = subparsers.add_parser(
+        "invariant-comparison",
+        help="invariant circuits and classical baselines on one protocol, with tests",
+    )
+    invariant.add_argument("--figure-only", action="store_true",
+                           help="redraw Figure 20 from the cached CSVs")
+    invariant.set_defaults(func=_invariant_comparison)
 
     pseq = subparsers.add_parser(
         "pse-quantum",

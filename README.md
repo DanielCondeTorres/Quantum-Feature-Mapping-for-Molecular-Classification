@@ -582,6 +582,67 @@ the two maps disagree by a lot on individual molecules even where they agree on 
 
 ---
 
+### 4.11 Invariant circuits and classical baselines on one protocol
+
+![Figure 20 — PSE against every other invariant method](results/paper/fig20_invariant_comparison.png)
+
+The question: once an encoding no longer depends on how the file was written, which ones classify
+better, and is the difference bigger than the noise? Fifteen methods, **all measured for invariance**
+(each is re-run on the same molecules with their atoms renumbered; the largest change is ≤ 1.2e-15
+for all fifteen, and the deposited-order circuit, run through the same check as a negative control,
+moves by 0.82, so the check can fail). Everything else is held fixed: the 1955 molecules, scaffold-grouped
+5-fold CV, five fold seeds, and two classifiers declared in advance and both reported (RBF-SVM, C = 10,
+scaler inside each fold; 500-tree random forest).
+
+| method | family | AUC, SVM / RF | PSE − method, SVM | PSE − method, RF |
+|---|---|---|---|---|
+| ECFP 256 bits (authors') | classical | 0.888 / 0.894 | -0.057 [-0.089, -0.026] ★ | -0.022 [-0.043, -0.001] |
+| MACCS keys | classical | 0.882 / 0.912 | -0.042 [-0.067, -0.017] ★ | -0.037 [-0.057, -0.016] ★ |
+| ECFP 2048 bits | classical | 0.873 / 0.882 | -0.038 [-0.069, -0.005] | -0.013 [-0.031, +0.008] |
+| RDKit descriptors (12) | classical | 0.855 / 0.871 | -0.019 [-0.049, +0.014] | +0.004 [-0.015, +0.024] |
+| ECFP 78 bits (width-matched) | classical | 0.850 / 0.855 | -0.011 [-0.041, +0.023] | +0.018 [-0.005, +0.042] |
+| control: PSE 57 parameters | control | 0.837 / 0.895 | +0.009 [-0.009, +0.025] | -0.018 [-0.033, -0.005] ★ |
+| circuit: CBE | circuit | 0.835 / 0.881 | +0.013 [-0.013, +0.037] | -0.004 [-0.023, +0.016] |
+| circuit: scaffold core | circuit | 0.829 / 0.857 | +0.012 [-0.012, +0.036] | +0.022 [+0.000, +0.046] |
+| 8 counts | classical | 0.824 / 0.850 | +0.022 [-0.011, +0.052] | +0.027 [+0.005, +0.050] |
+| circuit: connected TPSA | circuit | 0.816 / 0.857 | +0.024 [-0.002, +0.051] | +0.018 [-0.002, +0.040] |
+| circuit: canonical order, summary tail | circuit | 0.801 / 0.845 | +0.037 [+0.006, +0.070] | +0.022 [+0.001, +0.042] |
+| control: canonical gate angles | control | 0.798 / 0.847 | +0.033 [-0.000, +0.066] | +0.025 [+0.004, +0.049] |
+| circuit: central atoms | circuit | 0.783 / 0.841 | +0.067 [+0.036, +0.097] ★ | +0.037 [+0.018, +0.056] ★ |
+| circuit: authors', canonical order | circuit | 0.749 / 0.775 | +0.089 [+0.052, +0.126] ★ | +0.093 [+0.057, +0.128] ★ |
+
+PSE itself scores **0.845 (SVM) and 0.880 (RF)**. Differences are PSE's AUC minus the method's, with the
+95 % interval from resampling whole scaffolds (fold seed 42); **★ = still significant after Holm
+correction** across the 14 comparisons in that column.
+
+**Read it this way.**
+
+- **PSE beats the circuit the authors actually ran** by +0.09 AUC with either classifier, and the
+  "central atoms" selector by +0.04 to +0.07. Both survive correction.
+- **PSE is not distinguishable from the other connected invariant selectors** (CBE, scaffold core,
+  connected TPSA): every interval includes zero or touches it. The circuit rows are not a ranking.
+- **The +0.037 over canonical order with the summary tail does not survive correction** (Holm p = 0.19
+  for the SVM, 0.34 for the forest). It was p = 0.032 as a single comparison in §4.10; with 14 comparisons
+  on the table, that is not enough.
+- **The authors' own classical baseline is ahead of PSE**: a 256-bit radius-2 fingerprint scores 0.888
+  with the same SVM, −0.057 against PSE and significant. MACCS keys are ahead with both classifiers.
+- **Width-matched classical features are not distinguishable from PSE.** A 78-bit fingerprint, twelve
+  RDKit descriptors and eight counts are all within noise of the 78-moment circuit.
+- **With the forest, PSE's own 57 parameters beat PSE's circuit** (−0.018, Holm p = 0.022). With the SVM
+  there is no difference.
+
+**The tests.** A Friedman test over the 25 (seed, fold) AUCs says the fifteen methods are not all alike
+(p ≈ 1e-44 for both classifiers). Pairwise, the table uses the scaffold bootstrap; a Wilcoxon signed-rank
+test on the same 25 fold AUCs, also Holm-corrected, is in `invariant_comparison_tests.csv`. **The Wilcoxon
+and Friedman p-values are optimistic**: the 25 blocks share training molecules, and the five seeds share
+all molecules. They call many small differences significant that the bootstrap does not, for example PSE
+against canonical order with the summary tail (Wilcoxon Holm p < 1e-4, bootstrap 0.19). Believe a
+difference when both agree.
+
+**What it does not show.** The reference is PSE because it is the proposal; that is a choice of what to
+compare against, not a ranking of the other fourteen. Intervals use one fold seed. A larger or different
+dataset could move any of this, and nothing here is evidence about hardware.
+
 ## 5. Limitations, stated plainly
 
 1. **PSE is still below every strong classical baseline.** 0.845 against MACCS 0.912 and ECFP 0.882.
@@ -699,12 +760,17 @@ python -m analysis_features faithful-original
 ```
 
 ```bash
+# invariant circuits and classical baselines, one protocol, with tests  (Figure 20)
+python -m analysis_features invariant-comparison
+```
+
+```bash
 # which role decides the call  (Figure 14)
 python -m analysis_features role-importance
 ```
 
 ```bash
-# 333 tests
+# 350 tests
 pytest tests/ -q
 ```
 
@@ -864,6 +930,7 @@ appears as a table regardless, so no cut to the figure budget removes a number.
 | `fig17_learning_curves.png` | AUC against training-set size, and the gap that never closes |
 | `fig18_role_angles.png` | per-role rotation angles against the published Pauling rule |
 | `fig19_method_comparison.png` | where PSE and the original map disagree, molecule by molecule |
+| `fig20_invariant_comparison.png` | PSE against fourteen other invariant methods, with intervals |
 
 ---
 
@@ -888,6 +955,8 @@ analysis_features/        cleaning, encodings, experiments, figures
   role_angle_benchmark.py the per-role angle against the published rule
   method_comparison.py    McNemar and scaffold bootstrap: PSE against the original map
   faithful_original.py    the authors' circuit as their notebook builds it (checked against Qiskit)
+  invariant_comparison.py Friedman, scaffold bootstrap, Wilcoxon and Holm over fifteen invariant methods
+  invariant_comparison_figure.py  Figure 20
   paper_figures.py        Figures 1-6
   reviewer_figures.py     Figures 7-11
   confusion_figures.py    Figures 12-13
@@ -909,7 +978,7 @@ paper/                    the manuscript in IEEE conference format
 docs/PAPER_DRAFT.md       the long-form draft the manuscript is cut from
 docs/WORKING_LOG.md       full cleaning audit and decision log
 molecular_encoding/       collaborators' independent encoding study
-tests/                    333 tests
+tests/                    350 tests
 ```
 
 ---

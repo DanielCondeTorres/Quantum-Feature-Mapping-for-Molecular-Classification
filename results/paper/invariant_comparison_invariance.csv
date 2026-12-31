@@ -1,0 +1,17 @@
+method,family,max_relative_change,invariant
+"circuit: authors', canonical order",circuit,0,True
+"circuit: canonical order, summary tail",circuit,0,True
+circuit: CBE,circuit,0,True
+circuit: scaffold core,circuit,0,True
+circuit: central atoms,circuit,0,True
+circuit: connected TPSA,circuit,0,True
+PSE,circuit,0,True
+ECFP 78 bits (width-matched),classical,0,True
+ECFP 256 bits (authors'),classical,0,True
+ECFP 2048 bits,classical,0,True
+MACCS keys,classical,0,True
+RDKit descriptors (12),classical,1.18361e-15,True
+8 counts,classical,2.3096e-16,True
+control: canonical gate angles,control,0,True
+control: PSE 57 parameters,control,0,True
+deposited order (negative control),circuit,0.816787,False

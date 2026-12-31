@@ -1,0 +1,31 @@
+method,family,model,n_features,auc_mean,auc_sd
+"circuit: authors', canonical order",circuit,svm,78,0.749101,0.00802922
+"circuit: authors', canonical order",circuit,rf,78,0.774966,0.011604
+"circuit: canonical order, summary tail",circuit,svm,78,0.800896,0.0104468
+"circuit: canonical order, summary tail",circuit,rf,78,0.845048,0.0104034
+circuit: CBE,circuit,svm,78,0.834796,0.00545598
+circuit: CBE,circuit,rf,78,0.880904,0.00336766
+circuit: scaffold core,circuit,svm,78,0.828627,0.00511866
+circuit: scaffold core,circuit,rf,78,0.857147,0.00469809
+circuit: central atoms,circuit,svm,78,0.78251,0.00700854
+circuit: central atoms,circuit,rf,78,0.841271,0.00279755
+circuit: connected TPSA,circuit,svm,78,0.81597,0.00681993
+circuit: connected TPSA,circuit,rf,78,0.856848,0.00838299
+PSE,circuit,svm,78,0.845302,0.00461581
+PSE,circuit,rf,78,0.880159,0.00469873
+ECFP 78 bits (width-matched),classical,svm,78,0.850004,0.00191293
+ECFP 78 bits (width-matched),classical,rf,78,0.85525,0.00552643
+ECFP 256 bits (authors'),classical,svm,256,0.887967,0.00706556
+ECFP 256 bits (authors'),classical,rf,256,0.89421,0.00585045
+ECFP 2048 bits,classical,svm,2048,0.872567,0.0038688
+ECFP 2048 bits,classical,rf,2048,0.88236,0.00597899
+MACCS keys,classical,svm,167,0.881984,0.00348033
+MACCS keys,classical,rf,167,0.912221,0.00114689
+RDKit descriptors (12),classical,svm,12,0.85543,0.00600184
+RDKit descriptors (12),classical,rf,12,0.871241,0.00276728
+8 counts,classical,svm,8,0.824311,0.00415397
+8 counts,classical,rf,8,0.849549,0.00341805
+control: canonical gate angles,control,svm,78,0.79754,0.00868583
+control: canonical gate angles,control,rf,78,0.847186,0.00844317
+control: PSE 57 parameters,control,svm,57,0.836801,0.00566147
+control: PSE 57 parameters,control,rf,57,0.894877,0.00408322

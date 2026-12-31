@@ -865,7 +865,7 @@ python -m analysis_features pse-control         # Figure 15  (Control 3)
 python -m analysis_features pse-quantum         # Figure 16
 python -m analysis_features learning-curves     # Figure 17
 python -m analysis_features role-angles         # Figure 18
-pytest tests/ -q                                # 333 tests
+pytest tests/ -q                                # 350 tests
 ```
 
 Outputs: `results/paper/{invariance,prediction_stability,baselines,size_split,
